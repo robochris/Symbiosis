@@ -320,7 +320,7 @@ namespace Shrunk
                 Room room = Room.Create(shape, biome, _roomsRoot, CellCentre(node.cell));
                 room.name = $"{node.type} {node.cell.x},{node.cell.y}";
                 _rooms.Add(node.cell, room);
-                if (biome.ledges && node.type == RoomType.Normal && !FloorLayout.IsBossFloor(number))
+                if (biome.ledges && node.type == RoomType.Normal && !FloorLayout.IsBossFloor(number) && !Layout.InHall(node.cell))
                     Ledges.Build(room, seed ^ (node.cell.x * 73856093) ^ (node.cell.y * 19349663), biome.wallMaterial, biome.ledgeTopMaterial != null ? biome.ledgeTopMaterial : biome.floorMaterial);
 
                 // Only fight rooms need clearing.
@@ -768,8 +768,9 @@ namespace Shrunk
 
             // A big arena is four squares that fight as one room: the exit room's.
             bool inArena = Layout.InArena(CurrentNode.cell);
-            RoomNode fightNode = inArena ? Layout.exit : CurrentNode;
-            Room fightRoom = inArena ? _rooms[Layout.exit.cell] : room;
+            // A hall is one room too: it fights as its first square, with every square of it shut.
+            RoomNode fightNode = Layout.Lead(CurrentNode);
+            Room fightRoom = _rooms[fightNode.cell];
             bool inside = inArena ? InsideArena(position, lockMargin) : room.ContainsInside(position, lockMargin);
             if (!IsLocked && !fightNode.cleared && inside) Lock(fightNode, fightRoom, position);
             // When the boss falls, the fight is over: whatever it brought with it goes too.
@@ -862,6 +863,10 @@ namespace Shrunk
             {
                 foreach (var pair in _rooms) if (Layout.InArena(pair.Key)) pair.Value.SetLocked(locked);
             }
+            else if (_fightNode != null && Layout.InHall(_fightNode.cell))
+            {
+                foreach (var cell in Layout.HallCells(_fightNode.cell)) _rooms[cell].SetLocked(locked);
+            }
             else if (_fightRoom != null)
             {
                 _fightRoom.SetLocked(locked);
@@ -894,7 +899,20 @@ namespace Shrunk
                 return;
             }
 
-            SpawnWave(room, playerPosition, Twist == FloorTwist.Crowded ? FloorTwists.CrowdedExtra : 0, Twist == FloorTwist.Promotions, 0);
+            if (Layout.InHall(node.cell))
+            {
+                // A hall: a wave through every square of it, each a little thinner than a room's own, one elite at most.
+                bool first = true;
+                foreach (var cell in Layout.HallCells(node.cell))
+                {
+                    SpawnWave(_rooms[cell], playerPosition, first && Twist == FloorTwist.Crowded ? FloorTwists.CrowdedExtra : 0, first && Twist == FloorTwist.Promotions, 0, 0.6f, !first);
+                    first = false;
+                }
+            }
+            else
+            {
+                SpawnWave(room, playerPosition, Twist == FloorTwist.Crowded ? FloorTwists.CrowdedExtra : 0, Twist == FloorTwist.Promotions, 0);
+            }
             RoomChallenge.FightStarted(this);
             RoomChanged?.Invoke(this);
         }
@@ -934,9 +952,10 @@ namespace Shrunk
         }
 
         // One room's worth of enemies, put down away from the player.
-        void SpawnWave(Room room, Vector3 playerPosition, int extra, bool forceElite, int extraBudget)
+        void SpawnWave(Room room, Vector3 playerPosition, int extra, bool forceElite, int extraBudget, float scale = 1f, bool noElite = false)
         {
             int count = biome.EnemiesFor(FloorInBiome, room.Shape.interior.Count);
+            count = Mathf.Max(1, Mathf.RoundToInt(count * scale));
             count += UnityEngine.Random.Range(0, 2) + extra;
             // The very first floor anybody plays: never more than four at once.
             if (FirstFloorEver) count = Mathf.Min(count, 4);
@@ -967,7 +986,7 @@ namespace Shrunk
             int budget = MutationBudget.MaxPoints(depth, FloorInBiome) + extraBudget;
             // Some rooms have an elite: the first ant in gets a full load of mutations, more health and a crown.
             float eliteChance = eliteChanceOverride >= 0f ? eliteChanceOverride : MutationBudget.EliteChance(depth, FloorInBiome);
-            bool elite = forceElite || rng.NextDouble() < eliteChance;
+            bool elite = !noElite && (forceElite || rng.NextDouble() < eliteChance);
             // Now and then the rival turns up for the fight as well.
             var rivalPrefab = GameAssets.Instance != null ? GameAssets.Instance.rivalPrefab : null;
             if (rivalPrefab != null && points.Count > 0 && RivalVoid.ShouldAppear(this))
@@ -1214,6 +1233,7 @@ namespace Shrunk
 
             IsLocked = false;
             node.cleared = true;
+            foreach (var cell in Layout.HallCells(node.cell)) Layout.rooms[cell].cleared = true;
             SetFightLocked(false);
             RoomChallenge.FightOver(this, node.type == RoomType.Exit && FloorLayout.IsBossFloor(FloorNumber) ? ArenaCentre : room.Centre);
             RoomCleared?.Invoke(this);

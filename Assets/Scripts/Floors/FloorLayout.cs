@@ -71,6 +71,88 @@ namespace Shrunk
         public bool hasArena;
         public Vector2Int arenaOrigin;
 
+        /// <summary>
+        /// Halls: two to four ordinary fight rooms side by side, opened into one big room. Each is a list of its squares,
+        /// never more than two steps apart, so a long hall is three in a row and the biggest is two by two.
+        /// </summary>
+        public readonly List<List<Vector2Int>> halls = new List<List<Vector2Int>>();
+        readonly Dictionary<Vector2Int, int> _hallOf = new Dictionary<Vector2Int, int>();
+        /// <summary>Tests set this: 0 for no halls at all, 1 for as many as fit. Null is the usual chance.</summary>
+        public static float? HallChanceForAll;
+        /// <summary>Out of 100: how often a floor has halls at all.</summary>
+        public const int HallChance = 70;
+
+        public bool InHall(Vector2Int cell) => _hallOf.ContainsKey(cell);
+        /// <summary>The squares of the hall this one is part of (just this one if it is in none).</summary>
+        public List<Vector2Int> HallCells(Vector2Int cell) => _hallOf.TryGetValue(cell, out int id) ? halls[id] : new List<Vector2Int> { cell };
+        /// <summary>Whether two squares are one room: both in the boss arena, or both in the same hall.</summary>
+        public bool SameRoom(Vector2Int a, Vector2Int b) =>
+            a == b || (InArena(a) && InArena(b)) || (_hallOf.TryGetValue(a, out int ha) && _hallOf.TryGetValue(b, out int hb) && ha == hb);
+        /// <summary>The square a big room is known by: the exit for the arena, the first square of a hall, or itself.</summary>
+        public RoomNode Lead(RoomNode node)
+        {
+            if (node == null) return null;
+            if (InArena(node.cell)) return exit;
+            return _hallOf.TryGetValue(node.cell, out int id) ? rooms[halls[id][0]] : node;
+        }
+
+        // Joins some of the ordinary through-rooms into halls, on dice of their own so the floor is otherwise exactly
+        // what it would have been. Never the start, the exit or a dead end (the shop, the treasure, the dare, a vault
+        // or the machine want those), and never on a boss's floor, which has its arena instead.
+        void TryAddHalls(int seed)
+        {
+            var rng = new System.Random(seed ^ 0x4A11B16);
+            float chance = HallChanceForAll ?? HallChance / 100f;
+            if (rng.NextDouble() >= chance) return;
+            int wanted = HallChanceForAll >= 1f ? 99 : Mathf.Max(1, ordered.Count / 6);
+
+            var candidates = new List<Vector2Int>();
+            foreach (var node in ordered)
+                if (CanBeHall(node.cell)) candidates.Add(node.cell);
+
+            for (int attempt = 0; attempt < 24 && halls.Count < wanted && candidates.Count > 0; attempt++)
+            {
+                Vector2Int first = candidates[rng.Next(candidates.Count)];
+                if (InHall(first)) continue;
+                int roll = rng.Next(100);
+                int size = roll < 50 ? 2 : roll < 82 ? 3 : 4;
+                var group = new List<Vector2Int> { first };
+                while (group.Count < size)
+                {
+                    var options = new List<Vector2Int>();
+                    foreach (var cell in group)
+                    {
+                        foreach (var d in Directions)
+                        {
+                            Vector2Int next = cell + d;
+                            if (group.Contains(next) || options.Contains(next) || !CanBeHall(next)) continue;
+                            bool close = true;
+                            foreach (var member in group) close &= Mathf.Abs(member.x - next.x) + Mathf.Abs(member.y - next.y) <= 2;
+                            if (close) options.Add(next);
+                        }
+                    }
+                    if (options.Count == 0) break;
+                    group.Add(options[rng.Next(options.Count)]);
+                }
+                if (group.Count < 2) continue;
+                foreach (var cell in group) _hallOf[cell] = halls.Count;
+                halls.Add(group);
+            }
+        }
+
+        bool CanBeHall(Vector2Int cell) =>
+            rooms.TryGetValue(cell, out var node) && node.type == RoomType.Normal && node.DoorCount >= 2 && !_hallOf.ContainsKey(cell);
+
+        /// <summary>The sides of a square that open straight into another square of the same hall.</summary>
+        public Doors HallSeams(Vector2Int cell)
+        {
+            Doors seams = Doors.None;
+            if (!_hallOf.TryGetValue(cell, out int id)) return seams;
+            for (int i = 0; i < 4; i++)
+                if (_hallOf.TryGetValue(cell + Directions[i], out int other) && other == id) seams |= (Doors)(1 << i);
+            return seams;
+        }
+
         /// <summary>True for the four squares of the boss arena.</summary>
         public bool InArena(Vector2Int cell) =>
             hasArena && cell.x >= arenaOrigin.x && cell.x <= arenaOrigin.x + 1 && cell.y >= arenaOrigin.y && cell.y <= arenaOrigin.y + 1;
@@ -259,6 +341,7 @@ namespace Shrunk
             if (secret && deadEnds.Count > 3) layout.rooms[deadEnds[3]].type = RoomType.Secret;
 
             if (bossArena) layout.TryAddArena();
+            else layout.TryAddHalls(seed);
             return layout;
         }
 

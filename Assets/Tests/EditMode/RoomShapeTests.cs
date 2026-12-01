@@ -51,6 +51,71 @@ namespace Shrunk.Tests
         }
 
         [Test]
+        public void Halls_join_two_to_four_squares_with_no_wall_between_and_a_wall_round_the_rest()
+        {
+            FloorLayout.HallChanceForAll = 1f;
+            try
+            {
+                int halls = 0, squares = 0;
+                var sizes = new int[5];
+                for (int seed = 1; seed <= 600; seed++)
+                {
+                    int floor = 1 + seed % 9;
+                    if (FloorLayout.IsBossFloor(floor)) floor++;
+                    var layout = FloorLayout.Generate(seed * 7919 + floor, FloorLayout.RoomCountForFloor(floor));
+                    Assert.IsEmpty(layout.Validate(), $"seed {layout.seed}:\n{layout.ToAscii()}");
+                    foreach (var hall in layout.halls)
+                    {
+                        halls++;
+                        Assert.That(hall.Count, Is.InRange(2, 4));
+                        sizes[hall.Count]++;
+                        var shapes = new System.Collections.Generic.Dictionary<Vector2Int, RoomShape>();
+                        foreach (var cell in hall)
+                        {
+                            var node = layout.rooms[cell];
+                            Assert.AreEqual(RoomType.Normal, node.type, "only fight rooms join halls");
+                            Assert.GreaterOrEqual(node.DoorCount, 2, "a dead end joined a hall");
+                            foreach (var other in hall) Assert.LessOrEqual(Mathf.Abs(cell.x - other.x) + Mathf.Abs(cell.y - other.y), 2, "a hall too long to draw");
+                            var shape = RoomShape.GenerateFor(layout, node, floor);
+                            Assert.IsTrue(shape.isHallPart);
+                            var problems = shape.Validate();
+                            Assert.IsEmpty(problems, $"hall square {cell} on seed {layout.seed}:\n{string.Join("\n", problems)}\n{shape.ToAscii()}");
+                            shapes[cell] = shape;
+                            squares++;
+                        }
+                        // Both sides of every seam agree tile for tile, and most of it is open.
+                        foreach (var cell in hall)
+                        {
+                            for (int side = 0; side < 4; side++)
+                            {
+                                Vector2Int next = cell + FloorLayout.Directions[side];
+                                if (!shapes.TryGetValue(next, out var other)) continue;
+                                int open = 0;
+                                for (int i = 0; i < RoomShape.Size; i++)
+                                {
+                                    Vector2Int mine = side == 0 ? new Vector2Int(i, RoomShape.Size - 1) : side == 1 ? new Vector2Int(RoomShape.Size - 1, i) : side == 2 ? new Vector2Int(i, 0) : new Vector2Int(0, i);
+                                    Vector2Int theirs = side == 0 ? new Vector2Int(i, 0) : side == 1 ? new Vector2Int(0, i) : side == 2 ? new Vector2Int(i, RoomShape.Size - 1) : new Vector2Int(RoomShape.Size - 1, i);
+                                    Assert.AreEqual(shapes[cell].open[mine.x, mine.y], other.open[theirs.x, theirs.y], $"the seam between {cell} and {next} does not line up at {i}");
+                                    if (shapes[cell].open[mine.x, mine.y]) open++;
+                                }
+                                Assert.GreaterOrEqual(open, RoomShape.Size - 2, "a seam that is mostly wall");
+                            }
+                        }
+                    }
+                }
+                Assert.Greater(halls, 300, "halls hardly ever happen");
+                Assert.Greater(sizes[2], 0);
+                Assert.Greater(sizes[3], 0);
+                Assert.Greater(sizes[4], 0, "never a hall of four");
+                Debug.Log($"[Shrunk] {halls} halls of {squares} squares; by size: 2:{sizes[2]} 3:{sizes[3]} 4:{sizes[4]}");
+            }
+            finally
+            {
+                FloorLayout.HallChanceForAll = null;
+            }
+        }
+
+        [Test]
         public void Same_seed_gives_the_same_room_and_different_seeds_differ()
         {
             var a = RoomShape.Generate(777, Doors.North | Doors.West, RoomType.Normal, 0.8f);
@@ -81,7 +146,8 @@ namespace Shrunk.Tests
                 var layout = FloorLayout.Generate(seed, FloorLayout.RoomCountForFloor(floor));
                 foreach (var node in layout.ordered)
                 {
-                    if (node.type != RoomType.Normal) continue;
+                    // Halls are big on any floor: this is about the rooms carved one square at a time.
+                    if (node.type != RoomType.Normal || layout.InHall(node.cell)) continue;
                     tiles += RoomShape.GenerateFor(layout, node, floor).interior.Count;
                     rooms++;
                 }

@@ -29,6 +29,10 @@ namespace Shrunk
         public bool isArenaPart;
         /// <summary>Which quarter: (0,0) south-west to (1,1) north-east.</summary>
         public Vector2Int arenaQuadrant;
+        /// <summary>One square of a hall: a big room made of two to four squares.</summary>
+        public bool isHallPart;
+        /// <summary>Sides wide open onto another square of the same big room (an arena or a hall).</summary>
+        public Doors seams;
         public readonly bool[,] open = new bool[Size, Size];
         /// <summary>Middle of the main chamber. It and the eight tiles around it are always open and free of pillars.</summary>
         public Vector2Int centre;
@@ -107,6 +111,13 @@ namespace Shrunk
                 return ArenaPart(seed, outer, node.type, quadrant, floor == 10 ? ArenaKind.ThroneHall : ArenaKind.Nursery, Mathf.Abs(layout.seed % 3));
             }
 
+            // One square of a hall: open wide onto the others, its own outline round the rest.
+            if (layout.InHall(node.cell))
+            {
+                Doors seams = layout.HallSeams(node.cell);
+                return HallPart(seed, node.doors & ~seams, seams, floor);
+            }
+
             // Where there was no space for the big one, the exit room of a boss floor is still an arena: the whole square, wide open.
             bool arena = node.type == RoomType.Exit && FloorLayout.IsBossFloor(floorNumber);
             return Generate(seed, node.doors, node.type, size, arena);
@@ -165,6 +176,7 @@ namespace Shrunk
         public static RoomShape ArenaPart(int seed, Doors doors, RoomType type, Vector2Int quadrant, ArenaKind kind, int variant)
         {
             var shape = new RoomShape { seed = seed, doors = doors, type = type, isArena = true, isArenaPart = true, arenaQuadrant = quadrant };
+            shape.seams = (quadrant.x == 0 ? Doors.East : Doors.West) | (quadrant.y == 0 ? Doors.North : Doors.South);
             for (int x = 0; x < Size; x++)
                 for (int y = 0; y < Size; y++)
                     shape.open[x, y] = ArenaOpen(kind, variant, quadrant.x * Size + x, quadrant.y * Size + y);
@@ -209,9 +221,113 @@ namespace Shrunk
             return shape;
         }
 
-        // The side of this quarter that opens onto another quarter of the arena.
+        // The edge of this square that opens onto another square of the same big room.
         bool IsSeam(int x, int y) =>
-            isArenaPart && ((x == (arenaQuadrant.x == 0 ? Size - 1 : 0)) || (y == (arenaQuadrant.y == 0 ? Size - 1 : 0)));
+            ((seams & Doors.North) != 0 && y == Size - 1) || ((seams & Doors.East) != 0 && x == Size - 1)
+            || ((seams & Doors.South) != 0 && y == 0) || ((seams & Doors.West) != 0 && x == 0);
+
+        bool Seam(int side) => (seams & (Doors)(1 << side)) != 0;
+
+        // How far a tile is from the nearest edge that opens onto the rest of the hall (a big number with none).
+        int FromSeam(Vector2Int tile)
+        {
+            int best = 99;
+            if (Seam(0)) best = Mathf.Min(best, Size - 1 - tile.y);
+            if (Seam(1)) best = Mathf.Min(best, Size - 1 - tile.x);
+            if (Seam(2)) best = Mathf.Min(best, tile.y);
+            if (Seam(3)) best = Mathf.Min(best, tile.x);
+            return best;
+        }
+
+        /// <summary>
+        /// One square of a hall. The edges it shares with the rest of the hall are open from corner to corner, on both
+        /// sides alike, so the squares meet without a wall. The outer edges are drawn in a tile or two and the outer corners
+        /// cut off, so a hall is never a plain box; pillars and pebbles stand about it, never near a seam.
+        /// </summary>
+        public static RoomShape HallPart(int seed, Doors doors, Doors seams, int floor)
+        {
+            var rng = new System.Random(seed ^ 0x6a09e667);
+            var shape = new RoomShape { seed = seed, doors = doors, type = RoomType.Normal, isHallPart = true, seams = seams };
+            for (int x = Min; x <= Max; x++)
+                for (int y = Min; y <= Max; y++)
+                    shape.open[x, y] = true;
+            // The seams: the whole edge, but for its two corners.
+            for (int i = Min; i <= Max; i++)
+            {
+                if (shape.Seam(0)) shape.open[i, Size - 1] = true;
+                if (shape.Seam(1)) shape.open[Size - 1, i] = true;
+                if (shape.Seam(2)) shape.open[i, 0] = true;
+                if (shape.Seam(3)) shape.open[0, i] = true;
+            }
+
+            // Outer edges drawn in by up to two tiles, the deeper floors' halls a little wider.
+            var inset = new int[4];
+            for (int side = 0; side < 4; side++) inset[side] = shape.Seam(side) ? 0 : rng.Next(0, floor <= 5 ? 3 : 2);
+            for (int x = Min; x <= Max; x++)
+            {
+                for (int y = Min; y <= Max; y++)
+                {
+                    bool cut = (Max - y < inset[0]) || (Max - x < inset[1]) || (y - Min < inset[2]) || (x - Min < inset[3]);
+                    if (cut) shape.open[x, y] = false;
+                }
+            }
+            // The outer corners cut off.
+            for (int cornerX = 0; cornerX < 2; cornerX++)
+            {
+                for (int cornerY = 0; cornerY < 2; cornerY++)
+                {
+                    int sideX = cornerX == 0 ? 3 : 1, sideY = cornerY == 0 ? 2 : 0;
+                    if (shape.Seam(sideX) || shape.Seam(sideY)) continue;
+                    int x0 = cornerX == 0 ? Min + inset[3] : Max - inset[1];
+                    int y0 = cornerY == 0 ? Min + inset[2] : Max - inset[0];
+                    int stepX = cornerX == 0 ? 1 : -1, stepY = cornerY == 0 ? 1 : -1;
+                    int cutBy = rng.Next(2, 4);
+                    for (int dx = 0; dx < cutBy; dx++)
+                        for (int dy = 0; dy < cutBy - dx; dy++)
+                            shape.open[x0 + dx * stepX, y0 + dy * stepY] = false;
+                }
+            }
+
+            shape.centre = new Vector2Int(Size / 2, Size / 2);
+            for (int x = shape.centre.x - 1; x <= shape.centre.x + 1; x++)
+                for (int y = shape.centre.y - 1; y <= shape.centre.y + 1; y++)
+                    shape.open[x, y] = true;
+            for (int side = 0; side < 4; side++)
+            {
+                if (!shape.HasDoor(side)) continue;
+                shape.OpenDoorway(side);
+                shape.CarveTunnel(side, shape.centre.x, shape.centre.y);
+            }
+
+            // Pillars: lumps of earth to fight round, away from the seams so both sides of one always agree.
+            int tries = rng.Next(2, 7);
+            for (int i = 0; i < tries; i++)
+            {
+                var tile = shape.RandomOpen(rng);
+                if (shape.FromSeam(tile) <= 2 || !shape.CanBePillar(tile)) continue;
+                var block = new List<Vector2Int>();
+                for (int dx = 0; dx < 2; dx++)
+                    for (int dy = 0; dy < 2; dy++)
+                    {
+                        var part = new Vector2Int(tile.x + dx, tile.y + dy);
+                        if (part.x <= Max && part.y <= Max && shape.open[part.x, part.y] && shape.FromSeam(part) > 2 && shape.CanBePillar(part)) block.Add(part);
+                    }
+                foreach (var part in block) shape.open[part.x, part.y] = false;
+                if (!shape.IsConnected()) foreach (var part in block) shape.open[part.x, part.y] = true;
+            }
+
+            shape.CollectInterior();
+            int pebbles = shape.interior.Count / 7;
+            for (int i = 0; i < pebbles; i++)
+            {
+                var tile = shape.interior[rng.Next(shape.interior.Count)];
+                if (shape.FromSeam(tile) > 2 && shape.CanHoldCover(tile)) shape.cover.Add(tile);
+            }
+            shape.free.RemoveAll(shape.cover.Contains);
+            shape.PlaceGlows();
+            shape.feature = RoomFeature.Open;
+            return shape;
+        }
 
         /// <param name="size01">0 = the smallest chamber, 1 = the largest.</param>
         /// <param name="arena">True for a boss room: every inside tile open, no cover.</param>

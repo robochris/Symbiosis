@@ -77,9 +77,16 @@ namespace Shrunk
                 var rect = (RectTransform)go.transform;
                 rect.SetParent(container, false);
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = (new Vector2(node.cell.x, node.cell.y) - centre) * pitch;
-                // A boss's arena is one room: its four squares are drawn touching, as one block.
-                rect.sizeDelta = Vector2.one * (floors.Layout.InArena(node.cell) ? pitch : pitch - gap);
+                // A big room (the boss's arena, a hall) is one room: its squares grow across the gaps between them,
+                // and only those, so it is drawn as one block with the usual gap round the outside.
+                var layout = floors.Layout;
+                float half = gap * 0.5f;
+                float east = layout.SameRoom(node.cell, node.cell + Vector2Int.right) ? half : 0f;
+                float west = layout.SameRoom(node.cell, node.cell + Vector2Int.left) ? half : 0f;
+                float north = layout.SameRoom(node.cell, node.cell + Vector2Int.up) ? half : 0f;
+                float south = layout.SameRoom(node.cell, node.cell + Vector2Int.down) ? half : 0f;
+                rect.anchoredPosition = (new Vector2(node.cell.x, node.cell.y) - centre) * pitch + new Vector2(east - west, north - south) * 0.5f;
+                rect.sizeDelta = new Vector2(pitch - gap + east + west, pitch - gap + north + south);
                 var image = go.GetComponent<Image>();
                 image.raycastTarget = false;
                 _tiles.Add(node.cell, image);
@@ -124,29 +131,31 @@ namespace Shrunk
 
         void Refresh(FloorManager floors)
         {
-            // A room bigger than one square (the boss's arena) is one room on the map: seen all at once, visited all at
-            // once, and one colour, never lit up a square at a time.
-            bool arenaSeen = false, arenaVisited = false, inArena = floors.CurrentNode != null && floors.Layout.InArena(floors.CurrentNode.cell);
-            foreach (var node in floors.Layout.ordered)
-            {
-                if (!floors.Layout.InArena(node.cell)) continue;
-                if (node.visited) arenaVisited = true;
-                foreach (var neighbour in floors.Layout.Neighbours(node))
-                    if (neighbour.visited && !floors.Layout.InArena(neighbour.cell)) arenaSeen = true;
-            }
-            arenaSeen |= arenaVisited;
-
-            foreach (var node in floors.Layout.ordered)
+            var layout = floors.Layout;
+            foreach (var node in layout.ordered)
             {
                 if (!_tiles.TryGetValue(node.cell, out var tile)) continue;
 
-                if (floors.Layout.InArena(node.cell))
+                // A room bigger than one square (the boss's arena, a hall) is one room on the map: seen all at once,
+                // visited all at once, one colour, never lit up a square at a time.
+                if (layout.InArena(node.cell) || layout.InHall(node.cell))
                 {
-                    tile.enabled = arenaSeen;
-                    if (!arenaSeen) continue;
-                    Color block = exitColor;
-                    if (inArena && floors.IsLocked) block = lockedColor;
-                    block.a = arenaVisited ? 1f : 0.35f;
+                    var cells = layout.InArena(node.cell) ? ArenaCells(layout) : layout.HallCells(node.cell);
+                    bool seen = false, been = false, here = false;
+                    foreach (var cell in cells)
+                    {
+                        var part = layout.rooms[cell];
+                        been |= part.visited;
+                        here |= part == floors.CurrentNode;
+                        foreach (var neighbour in layout.Neighbours(part))
+                            if (neighbour.visited && !layout.SameRoom(cell, neighbour.cell)) seen = true;
+                    }
+                    seen |= been;
+                    tile.enabled = seen;
+                    if (!seen) continue;
+                    Color block = layout.InArena(node.cell) ? exitColor : normalColor;
+                    if (here && floors.IsLocked) block = lockedColor;
+                    block.a = been ? 1f : 0.35f;
                     tile.color = block;
                     tile.rectTransform.localScale = Vector3.one;
                     continue;
@@ -172,6 +181,13 @@ namespace Shrunk
                 tile.color = color;
                 tile.rectTransform.localScale = Vector3.one * (current ? 1.25f : 1f);
             }
+        }
+
+        static List<Vector2Int> ArenaCells(FloorLayout layout)
+        {
+            var cells = new List<Vector2Int>();
+            foreach (var cell in layout.rooms.Keys) if (layout.InArena(cell)) cells.Add(cell);
+            return cells;
         }
 
         Color ColorFor(RoomType type)

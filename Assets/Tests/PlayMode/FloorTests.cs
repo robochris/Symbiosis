@@ -88,7 +88,13 @@ namespace Shrunk.Tests
             Assert.Greater(_floors.LiveEnemies.Count, 0, "locked room has no enemies");
             foreach (var enemy in _floors.LiveEnemies)
             {
-                if (!_floors.Layout.InArena(node.cell)) Assert.IsTrue(room.ContainsInside(enemy.transform.position, 0f), "enemy spawned outside its room\n" + Describe(node));
+                if (_floors.Layout.InHall(node.cell))
+                {
+                    bool inHall = false;
+                    foreach (var cell in _floors.Layout.HallCells(node.cell)) inHall |= _floors.RoomAt(cell).ContainsInside(enemy.transform.position, 0f);
+                    Assert.IsTrue(inHall, "enemy spawned outside its hall\n" + Describe(node));
+                }
+                else if (!_floors.Layout.InArena(node.cell)) Assert.IsTrue(room.ContainsInside(enemy.transform.position, 0f), "enemy spawned outside its room\n" + Describe(node));
                 bool onFloor = NavMesh.SamplePosition(enemy.transform.position, out var hit, 1f, NavMesh.AllAreas);
                 Assert.IsTrue(onFloor && hit.position.y < 0.5f,
                     $"enemy spawned inside solid earth: {enemy.name} at {enemy.transform.position}, nearest floor {(onFloor ? hit.position.ToString() : "none within a metre")}\n" + Describe(node));
@@ -149,6 +155,63 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
+        public IEnumerator The_squares_of_a_hall_fight_as_one_room()
+        {
+            FloorLayout.HallChanceForAll = 1f;
+            try
+            {
+                _player.Health.SetInvulnerable(600f);
+                for (int tries = 0; tries < 20 && _floors.Layout.halls.Count == 0; tries++)
+                {
+                    _floors.BuildFloor(4);
+                    yield return null;
+                }
+                var layout = _floors.Layout;
+                Assert.Greater(layout.halls.Count, 0, "no floor with a hall in twenty");
+                var hall = layout.halls[0];
+
+                var first = layout.rooms[hall[0]];
+                Room firstRoom = _floors.RoomAt(first.cell);
+                Assert.IsTrue(firstRoom.Shape.isHallPart);
+                // Walk into one square: the whole hall shuts.
+                _player.Teleport(OnNavMesh(firstRoom.Centre + new Vector3(RoomShape.TileSize, 0f, 0f)) + Vector3.up * 0.05f);
+                yield return WaitUntil(() => _floors.IsLocked, 2f, "the hall to lock");
+                foreach (var cell in hall) Assert.IsTrue(_floors.RoomAt(cell).Locked, $"square {cell} of the hall stayed open");
+
+                // Enemies all through it, not only in the square walked into.
+                var squaresWithEnemies = new HashSet<Vector2Int>();
+                foreach (var enemy in _floors.LiveEnemies)
+                    foreach (var cell in hall)
+                        if (_floors.RoomAt(cell).ContainsInside(enemy.transform.position, 0f)) squaresWithEnemies.Add(cell);
+                Assert.Greater(squaresWithEnemies.Count, 1, "the fight was in one square of the hall only");
+
+                // The squares are joined: a walk from one middle to the next.
+                Vector2Int next = hall[1];
+                var path = new NavMeshPath();
+                Assert.IsTrue(NavMesh.CalculatePath(OnNavMesh(firstRoom.Centre), OnNavMesh(_floors.RoomAt(next).Centre), NavMesh.AllAreas, path)
+                              && path.status == NavMeshPathStatus.PathComplete, "the squares of a hall are not joined");
+
+                foreach (var enemy in new List<Enemy>(_floors.LiveEnemies)) enemy.Health.Kill();
+                yield return WaitUntil(() => !_floors.IsLocked, 3f, "the hall to open");
+                foreach (var cell in hall)
+                {
+                    Assert.IsTrue(layout.rooms[cell].cleared, $"square {cell} not cleared with the rest");
+                    Assert.IsFalse(_floors.RoomAt(cell).Locked);
+                }
+
+                // Walking on into another square of it starts nothing new.
+                _player.Teleport(OnNavMesh(_floors.RoomAt(next).Centre + new Vector3(RoomShape.TileSize, 0f, 0f)) + Vector3.up * 0.05f);
+                yield return new WaitForSeconds(0.4f);
+                Assert.IsFalse(_floors.IsLocked, "the second square of a cleared hall locked again");
+                Assert.IsTrue(layout.SameRoom(first.cell, next));
+            }
+            finally
+            {
+                FloorLayout.HallChanceForAll = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Twenty_floors_in_a_row_build_and_play_through()
         {
             var minimap = Object.FindAnyObjectByType<Minimap>();
@@ -171,7 +234,9 @@ namespace Shrunk.Tests
                 {
                     Room room = _floors.RoomAt(node.cell);
                     Assert.IsNotNull(room, $"floor {floor}: no room built at {node.cell}");
-                    if (layout.InArena(node.cell)) Assert.AreEqual(room.Doors, node.doors & room.Doors, "an arena quarter with a doorway the layout never asked for"); else Assert.AreEqual(node.doors, room.Doors);
+                    if (layout.InArena(node.cell)) Assert.AreEqual(room.Doors, node.doors & room.Doors, "an arena quarter with a doorway the layout never asked for");
+                    else if (layout.InHall(node.cell)) Assert.AreEqual(node.doors & ~layout.HallSeams(node.cell), room.Doors, "a hall square's doorways out");
+                    else Assert.AreEqual(node.doors, room.Doors);
                     Assert.IsEmpty(room.Shape.Validate(), "room shape\n" + Describe(node));
 
                     // ...and can actually be walked to from the start.
@@ -350,7 +415,8 @@ namespace Shrunk.Tests
 
             foreach (var node in _floors.Layout.ordered)
             {
-                if (node.type != RoomType.Normal) continue;
+                // The other squares of a hall were cleared with the first.
+                if (node.type != RoomType.Normal || node.cleared) continue;
                 _player.Teleport(StandingSpot(node) + Vector3.up * 0.05f);
                 yield return WaitUntil(() => _floors.IsLocked, 2f, "the room to lock");
 

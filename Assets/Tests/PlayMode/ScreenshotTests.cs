@@ -948,6 +948,52 @@ namespace Shrunk.Tests
         }
 
         [UnityTest, Explicit]
+        public IEnumerator Capture_hall()
+        {
+            SaveSystem.Profile = "tests";
+            SaveSystem.Wipe();
+            GameSettings.Reset();
+            GameSettings.Radio = 0;
+            FloorLayout.HallChanceForAll = 1f;
+            string folder = Path.Combine(Path.GetTempPath(), "shrunk-tests", "shots");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                SceneManager.LoadScene("Run");
+                yield return null;
+                yield return null;
+                var player = PlayerController.Instance;
+                var floors = FloorManager.Instance;
+                player.Input.overrideFrame = new InputFrame();
+                player.Health.SetInvulnerable(600f);
+                // A floor whose first hall is a big one, if one turns up.
+                for (int tries = 0; tries < 30; tries++)
+                {
+                    floors.BuildFloor(6);
+                    yield return null;
+                    if (floors.Layout.halls.Count > 0 && floors.Layout.halls[0].Count >= 3) break;
+                }
+                var hall = floors.Layout.halls[0];
+                foreach (var cell in hall) floors.Layout.rooms[cell].cleared = true;
+                foreach (var node in floors.Layout.ordered) node.visited = true;
+                Room from = floors.RoomAt(hall[0]), to = floors.RoomAt(hall[1]);
+                Vector3 look = to.Centre - from.Centre;
+                player.Teleport(from.Centre - look.normalized * 8f + Vector3.up * 0.05f);
+                player.transform.rotation = Quaternion.LookRotation(look);
+                CameraFollow.Instance.SetMode(CameraMode.Shoulder);
+                CameraFollow.Instance.Snap();
+                yield return new WaitForSeconds(5f);
+                yield return Screen(Path.Combine(folder, "hall.png"));
+            }
+            finally
+            {
+                FloorLayout.HallChanceForAll = null;
+                GameSettings.Reset();
+                SaveSystem.Wipe();
+            }
+        }
+
+        [UnityTest, Explicit]
         public IEnumerator Capture_shelf()
         {
             SaveSystem.Profile = "tests";
