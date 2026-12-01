@@ -88,7 +88,7 @@ namespace Shrunk
         public float fireInterval = 0.18f;
         public float bulletSpeed = 22f;
         public int damage = 1;
-        public float range = 18f;
+        public float range = 13f;
 
         [Header("Aim assist")]
         [Tooltip("Half-angle of the cone, in degrees, that aim assist searches.")]
@@ -215,7 +215,7 @@ namespace Shrunk
             {
                 Vector3 to = pod.transform.position - origin;
                 to.y = 0f;
-                if (to.magnitude <= range && Vector3.Angle(aimDirection, to) < 7f) return true;
+                if (to.magnitude <= range && Vector3.Angle(aimDirection, to) < 7f && InSight(origin, pod.transform.position)) return true;
             }
             return false;
         }
@@ -265,6 +265,28 @@ namespace Shrunk
             return (level.normalized * bestDistance + Vector3.up * rise).normalized;
         }
 
+        static readonly RaycastHit[] SightHits = new RaycastHit[16];
+
+        /// <summary>
+        /// Whether a shot from here could get there: nothing solid in the way at the height the shot flies. Walls,
+        /// rocks and furniture block it; other creatures do not (the shot would hit them, which is fine).
+        /// </summary>
+        public static bool InSight(Vector3 origin, Vector3 target, Health targetHealth = null)
+        {
+            Vector3 to = target - origin;
+            to.y = 0f;
+            float distance = to.magnitude;
+            if (distance < 0.3f) return true;
+            int count = Physics.SphereCastNonAlloc(origin, 0.1f, to / distance, SightHits, distance - 0.3f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (SightHits[i].distance <= 0f) continue;
+                if (SightHits[i].collider.GetComponentInParent<Health>() != null) continue;
+                return false;
+            }
+            return true;
+        }
+
         Vector3 ApplyAimAssist(Vector3 origin, Vector3 direction, float coneAngle)
         {
             if (aimAssistStrength <= 0f) return direction;
@@ -300,6 +322,7 @@ namespace Shrunk
                 if (distance > Reach || distance < 0.01f) return;
                 float angle = Vector3.Angle(direction, to);
                 if (angle >= bestAngle) return;
+                if (!InSight(origin, position)) return;
                 bestAngle = angle;
                 found = true;
                 best = to / distance;

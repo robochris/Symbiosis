@@ -93,7 +93,7 @@ namespace Shrunk
             board._text = label.AddComponent<TextMesh>();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             board._text.font = font;
-            label.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            label.GetComponent<MeshRenderer>().sharedMaterial = WorldText.Material(font);
             board._text.fontSize = 48;
             board._text.characterSize = 0.03f;
             board._text.anchor = TextAnchor.MiddleCenter;

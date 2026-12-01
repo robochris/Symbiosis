@@ -84,6 +84,8 @@ namespace Shrunk
         /// <summary>The use button went down this frame.</summary>
         public static void Press()
         {
+            // The press that closed a full-screen page is not a press on whatever is behind it.
+            if (InfoScreen.Blocking) return;
             _pressFrame = Time.frameCount;
             _chosen = null;
             _best = null;

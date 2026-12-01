@@ -68,6 +68,185 @@ namespace Shrunk
                 desktopHint.SetActive(touch == null || !touch.Active);
                 _hintText = desktopHint.GetComponent<Text>();
             }
+            Arrange();
+        }
+
+        // ---------- the layout ----------
+
+        RectTransform _promptBack, _helpButton, _xpFill;
+        Text _xpText;
+        string _helpTitle, _helpBody;
+        bool OnTouch => touch != null && touch.Active;
+
+        /// <summary>Whether the words at the top have more to them than fits: the ? button (or H) shows the rest.</summary>
+        public bool HelpAvailable => _helpBody != null;
+        public string HelpTitle => _helpTitle;
+        public string HelpBody => _helpBody;
+
+        /// <summary>
+        /// Lays the HUD out as it is meant to be now, over whatever the scene was built with: a small card in the top
+        /// corner with only what matters this second, the words of the moment at the top in their own pill, the camera
+        /// in the pause menu rather than on the screen, and a ? beside them when there is more to read.
+        /// </summary>
+        void Arrange()
+        {
+            var status = transform.Find("Status") as RectTransform;
+            if (status != null) status.sizeDelta = lab ? new Vector2(560f, 196f) : new Vector2(470f, 196f);
+
+            // The camera is chosen in the pause menu; the button for it is gone from the screen.
+            if (cameraLabel != null && cameraLabel.transform.parent != null && cameraLabel.transform.parent.name == "Camera Button")
+                cameraLabel.transform.parent.gameObject.SetActive(false);
+            if (touch != null) touch.cameraButton = null;
+
+            // Kills: only while a streak is going, as a gold line at the top. The count itself is in the pause menu.
+            if (killsText != null)
+            {
+                UiKit.Place(killsText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(700f, 50f));
+                killsText.alignment = TextAnchor.MiddleCenter;
+                killsText.fontSize = 34;
+                killsText.color = UiKit.Gold;
+                killsText.gameObject.SetActive(false);
+            }
+            if (floorText != null)
+            {
+                UiKit.Place(floorText.rectTransform, new Vector2(0f, 1f), new Vector2(60f, -186f), new Vector2(420f, 44f), new Vector2(0f, 0.5f));
+                floorText.alignment = TextAnchor.MiddleLeft;
+                floorText.fontSize = 30;
+                floorText.color = new Color(1f, 0.97f, 0.9f, 0.8f);
+            }
+            if (resourcesText != null)
+            {
+                UiKit.Place(resourcesText.rectTransform, new Vector2(0f, 1f), new Vector2(60f, lab ? -180f : -138f), new Vector2(500f, 46f), new Vector2(0f, 0.5f));
+                resourcesText.alignment = TextAnchor.MiddleLeft;
+                resourcesText.fontSize = lab ? 30 : 32;
+            }
+
+            // At home: no hearts (nothing here hurts), but the level and a bar toward the next one.
+            if (lab && levelText != null)
+            {
+                UiKit.Place(levelText.rectTransform, new Vector2(0f, 1f), new Vector2(60f, -70f), new Vector2(500f, 48f), new Vector2(0f, 0.5f));
+                levelText.alignment = TextAnchor.MiddleLeft;
+                levelText.fontSize = 34;
+                levelText.fontStyle = FontStyle.Bold;
+                levelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var track = UiKit.Image(transform, "pill", new Color(1f, 1f, 1f, 0.14f), "XP Track");
+                UiKit.Place(track.rectTransform, new Vector2(0f, 1f), new Vector2(60f, -110f), new Vector2(480f, 16f), new Vector2(0f, 0.5f));
+                var fill = UiKit.Image(track.rectTransform, "pill", UiKit.Accent, "XP Fill");
+                UiKit.Place(fill.rectTransform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(480f, 16f), new Vector2(0f, 0.5f));
+                _xpFill = fill.rectTransform;
+                _xpText = UiKit.Label(transform, "XP", "", 24, UiKit.Dim, TextAnchor.MiddleLeft);
+                UiKit.Place(_xpText.rectTransform, new Vector2(0f, 1f), new Vector2(60f, -138f), new Vector2(500f, 34f), new Vector2(0f, 0.5f));
+                if (status != null)
+                {
+                    track.transform.SetSiblingIndex(status.GetSiblingIndex() + 1);
+                    _xpText.transform.SetSiblingIndex(status.GetSiblingIndex() + 1);
+                }
+            }
+
+            // The words of the moment: at the top, in the middle, on a dark pill, short.
+            if (promptText != null)
+            {
+                var rect = promptText.rectTransform;
+                rect.anchorMin = new Vector2(0.28f, 1f);
+                rect.anchorMax = new Vector2(0.72f, 1f);
+                rect.pivot = new Vector2(0.5f, 1f);
+                rect.anchoredPosition = new Vector2(0f, -112f);
+                rect.sizeDelta = new Vector2(0f, 50f);
+                promptText.alignment = TextAnchor.UpperCenter;
+                promptText.horizontalOverflow = HorizontalWrapMode.Wrap;
+                promptText.verticalOverflow = VerticalWrapMode.Overflow;
+                promptText.fontSize = 32;
+                var back = UiKit.Image(transform, "pill", new Color(0.03f, 0.04f, 0.07f, 0.72f), "Prompt Back");
+                _promptBack = back.rectTransform;
+                UiKit.Place(_promptBack, new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(200f, 60f), new Vector2(0.5f, 1f));
+                _promptBack.SetSiblingIndex(promptText.transform.GetSiblingIndex());
+                _promptBack.gameObject.SetActive(false);
+            }
+
+            // The ? button: beside the use button, there only when there is more to read.
+            var help = UiKit.Image(transform, "circle", new Color(0.04f, 0.06f, 0.1f, 0.6f), "Help Button");
+            _helpButton = help.rectTransform;
+            UiKit.Place(_helpButton, new Vector2(1f, 0f), new Vector2(-660f, 600f), new Vector2(96f, 96f));
+            var helpRing = UiKit.Image(_helpButton, "ring", UiKit.Accent, "Ring");
+            UiKit.Fill(helpRing.rectTransform);
+            var mark = UiKit.Label(_helpButton, "Mark", "?", 56, UiKit.Cream, TextAnchor.MiddleCenter, true);
+            UiKit.Fill(mark.rectTransform);
+            _helpButton.gameObject.SetActive(false);
+            if (touch != null) touch.helpButton = _helpButton;
+        }
+
+        /// <summary>Shows the whole of the words at the top, full screen.</summary>
+        public void ShowHelp()
+        {
+            if (_helpBody == null) return;
+            InfoScreen.Show(_helpTitle, _helpBody, "What this is");
+        }
+
+        // A long line becomes its name (or first sentence) and what to press; the whole of it is behind the ?.
+        static void Split(string full, out string shown, out string title, out string body)
+        {
+            full = (full ?? "").Trim();
+            shown = full;
+            title = null;
+            body = null;
+            if (full.Length <= 72 && full.IndexOf('\n') < 0) return;
+            string flat = full.Replace('\n', ' ');
+            int colon = flat.IndexOf(": ", System.StringComparison.Ordinal);
+            string head = colon > 0 && colon <= 42 ? flat.Substring(0, colon) : FirstSentence(flat);
+            if (head.Length > 64) head = Cut(head, 64);
+            string verb = Interact.Verb;
+            string action = null;
+            int at = flat.IndexOf(verb, System.StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                int end = flat.IndexOf('.', at);
+                action = end > 0 ? flat.Substring(at, end - at + 1) : flat.Substring(at);
+                if (action.Length > 48) action = null;
+            }
+            shown = action != null && !head.Contains(action) ? head + "  ·  " + action : head;
+            title = (colon > 0 && colon <= 42 ? flat.Substring(0, colon) : "WHAT THIS IS").ToUpperInvariant();
+            body = colon > 0 && colon <= 42 ? full.Substring(colon + 2).Trim() : full;
+            if (body.Length > 0) body = char.ToUpperInvariant(body[0]) + body.Substring(1);
+        }
+
+        static string FirstSentence(string text)
+        {
+            int end = text.IndexOf(". ", System.StringComparison.Ordinal);
+            return end > 0 ? text.Substring(0, end + 1) : text;
+        }
+
+        static string Cut(string text, int length)
+        {
+            if (text.Length <= length) return text;
+            int space = text.LastIndexOf(' ', length);
+            return (space > 20 ? text.Substring(0, space) : text.Substring(0, length)).TrimEnd(',', ';', ':') + "…";
+        }
+
+        void SetPrompt(string full, string title = null, string body = null)
+        {
+            string shown;
+            if (body != null) shown = full;
+            else Split(full, out shown, out title, out body);
+            _helpTitle = title;
+            _helpBody = body;
+            if (body != null && !OnTouch) shown += "   ·   H: more";
+            if (promptText.text != shown) promptText.text = shown;
+            if (_promptBack != null)
+            {
+                bool show = !string.IsNullOrEmpty(shown) && !FloorResults.IsOpen && !InfoScreen.IsOpen;
+                if (_promptBack.gameObject.activeSelf != show) _promptBack.gameObject.SetActive(show);
+                if (promptText.enabled != show) promptText.enabled = show;
+                if (show)
+                {
+                    float width = Mathf.Min(promptText.preferredWidth, promptText.rectTransform.rect.width);
+                    _promptBack.sizeDelta = new Vector2(width + 70f, promptText.preferredHeight + 26f);
+                }
+            }
+            if (_helpButton != null)
+            {
+                bool help = body != null && OnTouch && !FloorResults.IsOpen && !InfoScreen.IsOpen;
+                if (_helpButton.gameObject.activeSelf != help) _helpButton.gameObject.SetActive(help);
+            }
         }
 
         RoomNode _announced;
@@ -162,6 +341,11 @@ namespace Shrunk
                 var next = _waiting.Dequeue();
                 Show(next.Key, _waiting.Count > 0 ? Mathf.Min(next.Value, 2.6f) : next.Value);
             }
+            // The ? button, or H: the whole of the words at the top.
+            var keys = UnityEngine.InputSystem.Keyboard.current;
+            bool helpAsked = (touch != null && touch.ConsumeHelp()) || (keys != null && keys.hKey.wasPressedThisFrame && !OnTouch);
+            if (helpAsked && !InfoScreen.Blocking && !PauseMenu.IsOpen && !FloorResults.IsOpen) ShowHelp();
+
             var player = PlayerController.Instance;
             if (player != null)
             {
@@ -213,7 +397,8 @@ namespace Shrunk
             {
                 _shownKills = RunState.Kills;
                 _shownStreak = streak;
-                killsText.text = streak > 0 ? $"Kills: {_shownKills}   ×{streak}" : "Kills: " + _shownKills;
+                killsText.text = streak > 0 ? $"×{streak} streak  ·  {_shownKills} kills" : "Kills: " + _shownKills;
+                if (killsText.gameObject.activeSelf != streak > 0) killsText.gameObject.SetActive(streak > 0);
             }
 
             if (levelText != null && levelText.gameObject.activeSelf != lab) levelText.gameObject.SetActive(lab);
@@ -225,7 +410,15 @@ namespace Shrunk
                     _shownSamples = meta.samples;
                     _shownCoins = meta.rareMaterials;
                     _shownXp = meta.xp;
-                    if (levelText != null) levelText.text = Progress.Summary();
+                    if (levelText != null) levelText.text = _xpFill != null ? $"Level {Progress.Level}  ·  {Progress.Rank(Progress.Level)}" : Progress.Summary();
+                    if (_xpFill != null)
+                    {
+                        int level = Progress.Level;
+                        int need = Progress.ToNext(level);
+                        int into = Mathf.Clamp(meta.xp - Progress.XpFor(level), 0, need);
+                        _xpFill.localScale = new Vector3(need > 0 ? Mathf.Clamp01(into / (float)need) : 1f, 1f, 1f);
+                        if (_xpText != null) _xpText.text = $"{into} / {need} XP to level {level + 1}";
+                    }
                     resourcesText.text = meta.rareMaterials > 0
                         ? $"Samples {meta.samples}   ·   Rare materials {meta.rareMaterials}"
                         : $"Samples {meta.samples}";
@@ -259,7 +452,7 @@ namespace Shrunk
             for (int i = 0; i < _pips.Count; i++)
             {
                 if (_pips[i] == null) continue;
-                _pips[i].gameObject.SetActive(i < health.maxHealth);
+                _pips[i].gameObject.SetActive(!lab && i < health.maxHealth);
                 _pips[i].enabled = i < health.Current;
             }
         }
@@ -299,23 +492,24 @@ namespace Shrunk
 
             if (Time.time < _toastUntil)
             {
-                promptText.text = _toast;
+                SetPrompt(_toast);
                 return;
             }
 
             Pickup near = Pickup.NearestItem(player.transform.position, 3.5f);
             if (near == null)
             {
-                promptText.text = WorldPrompt.For(player.transform.position) ?? "";
+                SetPrompt(WorldPrompt.For(player.transform.position) ?? "");
                 return;
             }
 
-            string text = $"{near.item.displayName}: {near.item.Blurb}";
+            // An item: its name and price on screen, what it does behind the ?.
+            string text = near.item.displayName;
             if (near.price > 0)
             {
-                text += RunState.Coins >= near.price ? $"   ·   {near.price} coins (walk onto it to buy)" : $"   ·   {near.price} coins (you have {RunState.Coins})";
+                text += RunState.Coins >= near.price ? $"  ·  {near.price} coins, walk onto it to buy" : $"  ·  {near.price} coins (you have {RunState.Coins})";
             }
-            promptText.text = text;
+            SetPrompt(text, near.item.displayName.ToUpperInvariant(), near.item.Blurb);
         }
     }
 }

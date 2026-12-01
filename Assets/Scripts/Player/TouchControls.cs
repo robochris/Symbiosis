@@ -30,6 +30,8 @@ namespace Shrunk
         public RectTransform powerButton;
         [Tooltip("Shown only while something usable is in reach.")]
         public RectTransform useButton;
+        [Tooltip("The ? beside the words at the top, when they have more to them. Set by the HUD.")]
+        [System.NonSerialized] public RectTransform helpButton;
 
         [Header("Editor")]
         [Tooltip("Show the touch controls in the editor and drive them with the mouse.")]
@@ -46,7 +48,7 @@ namespace Shrunk
         Vector3 _moveRest, _aimRest;
         bool _dodgeQueued;
         bool _cameraQueued;
-        bool _powerQueued, _useQueued;
+        bool _powerQueued, _useQueued, _helpQueued;
         bool _simulating;
 
         void Awake()
@@ -108,6 +110,14 @@ namespace Shrunk
             return queued;
         }
 
+        /// <summary>True once per ? tap.</summary>
+        public bool ConsumeHelp()
+        {
+            bool queued = _helpQueued;
+            _helpQueued = false;
+            return queued;
+        }
+
         /// <summary>True once per hero-power tap.</summary>
         public bool ConsumePower()
         {
@@ -143,6 +153,11 @@ namespace Shrunk
                     if (dodgeButton != null && RectTransformUtility.RectangleContainsScreenPoint(dodgeButton, position, null))
                     {
                         _dodgeQueued = true;
+                        continue;
+                    }
+                    if (helpButton != null && helpButton.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(helpButton, position, null))
+                    {
+                        _helpQueued = true;
                         continue;
                     }
                     if (useButton != null && useButton.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(useButton, position, null))

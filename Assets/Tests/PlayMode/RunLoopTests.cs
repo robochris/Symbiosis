@@ -488,10 +488,14 @@ namespace Shrunk.Tests
             Assert.IsFalse(FloorResults.IsOpen, "the results came up before a portal was used");
             Assert.AreEqual(10, Floors.FloorNumber);
 
-            // The way home, then "not yet": back in the room, nothing chosen.
+            // One gate out, not a row of them: the worlds are chosen on the screen it opens.
+            Assert.IsTrue(Floors.OneWayOut, "the boss room should have one way out");
+            Assert.IsFalse(Floors.DeeperPortal.activeSelf, "the other gates should be hidden");
+            Assert.IsTrue(Floors.ExtractPortal.activeSelf);
+
+            // The way out, then "not yet": back in the room, nothing chosen.
             StepOnto(Floors.ExtractPortal.transform.position);
-            yield return WaitUntil(() => FloorResults.IsOpen, 2f, "the results screen from the way home");
-            Assert.IsTrue(FloorResults.Instance.Choices[FloorResults.Instance.Selected].home, "it should open on the portal that was used");
+            yield return WaitUntil(() => FloorResults.IsOpen, 2f, "the results screen from the way out");
             FloorResults.Instance.NotYet();
             Assert.IsFalse(FloorResults.IsOpen);
             Assert.AreEqual(1f, Time.timeScale);
@@ -502,8 +506,8 @@ namespace Shrunk.Tests
             yield return null;
             yield return null;
 
-            // The deeper portal opens it on the way on.
-            StepOnto(Floors.DeeperPortal.transform.position);
+            // Back through the way out: the screen again, starting on the way on.
+            StepOnto(Floors.ExtractPortal.transform.position);
             yield return WaitUntil(() => FloorResults.IsOpen, 2f, "the results screen");
 
             var results = FloorResults.Instance;
@@ -518,7 +522,7 @@ namespace Shrunk.Tests
             Assert.LessOrEqual(Floors.Portals.Count, 3, "three worlds at most");
             Assert.AreEqual("DEEPER", results.Choices[0].title);
             StringAssert.Contains("depth 2", results.Choices[0].line);
-            Assert.AreEqual(0, results.Selected, "it should open on the portal that was used");
+            Assert.AreEqual(0, results.Selected, "it should start on the way on");
 
             // On to the second page: where next.
             yield return new WaitForSecondsRealtime(0.7f);

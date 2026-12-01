@@ -178,6 +178,11 @@ namespace Shrunk
         public GameObject ExtractPortal { get; private set; }
         /// <summary>After a biome boss: the way on to the next biome, one depth deeper. Null until then.</summary>
         public GameObject DeeperPortal => _portals.Count > 0 ? _portals[0].gate : null;
+        /// <summary>
+        /// True when the way out is one gate and the choice of where next is made on the results screen. The other
+        /// gates are made but kept hidden; their worlds are the screen's cards.
+        /// </summary>
+        public bool OneWayOut { get; private set; }
         public IReadOnlyList<Enemy> LiveEnemies => _live;
         /// <summary>For tests: 0 to 1 replaces the usual chance of an elite in a fight room. Negative = the usual chance.</summary>
         [System.NonSerialized] public float eliteChanceOverride = -1f;
@@ -739,6 +744,7 @@ namespace Shrunk
             Claw = null;
             DareFight = false;
             ExtractPortal = null;
+            OneWayOut = false;
             CatFlap = null;
             MachineRoom = null;
             Secret = null;
@@ -781,12 +787,13 @@ namespace Shrunk
             // boss's drop, a last look round, or a walk back to the shop.
             if (ExtractPortal != null && _extractPad.SteppedOn(ExtractPortal.transform.position, position))
             {
-                if (FloorResults.Offer(this, null)) return;
+                if (FloorResults.Offer(this, OneWayOut && _portals.Count > 0 ? _portals[0] : null)) return;
                 ExtractChosen?.Invoke();
                 return;
             }
             foreach (var portal in _portals)
             {
+                if (portal.gate == null || !portal.gate.activeSelf) continue;
                 if (!portal.pad.SteppedOn(portal.gate.transform.position, position)) continue;
                 if (FloorResults.Offer(this, portal)) return;
                 UsePortal(portal);
@@ -1005,6 +1012,7 @@ namespace Shrunk
             if (ExtractPortal != null && _extractPad.Distance(ExtractPortal.transform.position, playerPosition) < 3.5f)
             {
                 if (biome != null && biome.isBottom) return $"The way back up. {Interact.Verb} to go home.";
+                if (OneWayOut) return $"The way out. {Interact.Verb} to choose where next, or go home.";
                 float multiplier = RunDirector.RewardMultiplier(depth);
                 int worth = Mathf.RoundToInt(RunState.Samples * multiplier);
                 return multiplier > 1f
@@ -1013,6 +1021,7 @@ namespace Shrunk
             }
             foreach (var portal in _portals)
             {
+                if (portal.gate == null || !portal.gate.activeSelf) continue;
                 if (portal.pad.Distance(portal.gate.transform.position, playerPosition) >= 3.5f) continue;
                 if (portal.resumeFloor > 0) return $"Back to the run: {portal.leadsTo.displayName}, where you left it. {Interact.Verb} to go back.";
                 if (portal.gauntletNext) return $"The Gauntlet goes on: {portal.leadsTo.displayName}'s boss next, with a point of health back. {Interact.Verb} to go on.";
@@ -1295,6 +1304,16 @@ namespace Shrunk
                 {
                     room.ExitHole.SetActive(true);
                 }
+            }
+
+            // One gate, not a row of them: where it goes is chosen on the results screen that it opens.
+            if (node.type == RoomType.Exit && ExtractPortal != null && _portals.Count > 0 && FloorResults.WillShow)
+            {
+                OneWayOut = true;
+                foreach (var portal in _portals) if (portal.gate != null) portal.gate.SetActive(false);
+                ExtractPortal.transform.position = new Vector3(middle.x, ExtractPortal.transform.position.y, middle.z);
+                var tag = ExtractPortal.GetComponentInChildren<PortalTag>();
+                if (tag != null) tag.text = () => "WAY OUT";
             }
 
             RoomChanged?.Invoke(this);

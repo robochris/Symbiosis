@@ -124,9 +124,33 @@ namespace Shrunk
 
         void Refresh(FloorManager floors)
         {
+            // A room bigger than one square (the boss's arena) is one room on the map: seen all at once, visited all at
+            // once, and one colour, never lit up a square at a time.
+            bool arenaSeen = false, arenaVisited = false, inArena = floors.CurrentNode != null && floors.Layout.InArena(floors.CurrentNode.cell);
+            foreach (var node in floors.Layout.ordered)
+            {
+                if (!floors.Layout.InArena(node.cell)) continue;
+                if (node.visited) arenaVisited = true;
+                foreach (var neighbour in floors.Layout.Neighbours(node))
+                    if (neighbour.visited && !floors.Layout.InArena(neighbour.cell)) arenaSeen = true;
+            }
+            arenaSeen |= arenaVisited;
+
             foreach (var node in floors.Layout.ordered)
             {
                 if (!_tiles.TryGetValue(node.cell, out var tile)) continue;
+
+                if (floors.Layout.InArena(node.cell))
+                {
+                    tile.enabled = arenaSeen;
+                    if (!arenaSeen) continue;
+                    Color block = exitColor;
+                    if (inArena && floors.IsLocked) block = lockedColor;
+                    block.a = arenaVisited ? 1f : 0.35f;
+                    tile.color = block;
+                    tile.rectTransform.localScale = Vector3.one;
+                    continue;
+                }
 
                 bool discovered = node.visited;
                 // The machine's room is not on the map until somebody walks into it.

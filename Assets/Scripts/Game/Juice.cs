@@ -169,7 +169,7 @@ namespace Shrunk
             var text = label.AddComponent<UnityEngine.TextMesh>();
             var font = UnityEngine.Resources.GetBuiltinResource<UnityEngine.Font>("LegacyRuntime.ttf");
             text.font = font;
-            label.GetComponent<UnityEngine.MeshRenderer>().sharedMaterial = font.material;
+            label.GetComponent<UnityEngine.MeshRenderer>().sharedMaterial = WorldText.Material(font);
             text.text = "START";
             text.fontSize = 64;
             text.characterSize = 0.08f;

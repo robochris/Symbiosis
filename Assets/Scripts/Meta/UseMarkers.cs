@@ -146,7 +146,7 @@ namespace Shrunk
             label.transform.SetParent(transform, false);
             _key = label.AddComponent<TextMesh>();
             _key.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.GetComponent<MeshRenderer>().sharedMaterial = _key.font.material;
+            label.GetComponent<MeshRenderer>().sharedMaterial = WorldText.Material(_key.font);
             _key.text = "E";
             _key.anchor = TextAnchor.MiddleCenter;
             _key.alignment = TextAlignment.Center;

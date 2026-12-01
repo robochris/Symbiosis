@@ -11,7 +11,7 @@ namespace Shrunk
     public class ItemStrip : MonoBehaviour
     {
         const int PerRow = 12;
-        const float Size = 16f, Gap = 4f;
+        const float Size = 24f, Gap = 6f;
         static ItemStrip _instance;
         RectTransform _root;
         readonly List<GameObject> _squares = new List<GameObject>();
@@ -30,25 +30,27 @@ namespace Shrunk
             _instance = go.AddComponent<ItemStrip>();
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 5;
+            canvas.sortingOrder = 76; // over the pause menu, which is the only time it shows
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
-            scaler.matchWidthOrHeight = 1f;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
             var root = new GameObject("Row", typeof(RectTransform));
             root.transform.SetParent(go.transform, false);
             _instance._root = (RectTransform)root.transform;
             _instance._root.anchorMin = _instance._root.anchorMax = _instance._root.pivot = new Vector2(0f, 1f);
-            _instance._root.anchoredPosition = new Vector2(38f, -188f);
+            _instance._root.anchoredPosition = new Vector2(52f, -150f);
         }
 
         void Update()
         {
-            if (Time.unscaledTime < _next) return;
-            _next = Time.unscaledTime + 0.25f;
             var player = PlayerController.Instance;
             bool inRun = player != null && player.Items != null && FloorManager.Instance != null;
-            _root.gameObject.SetActive(inRun);
+            // Out of the way while playing: the build is looked at from the pause menu.
+            bool show = inRun && PauseMenu.IsOpen;
+            if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
+            if (Time.unscaledTime < _next) return;
+            _next = Time.unscaledTime + 0.25f;
             if (!inRun) { _shown = -1; return; }
             var items = player.Items.Collected;
             if (items.Count == _shown) return;

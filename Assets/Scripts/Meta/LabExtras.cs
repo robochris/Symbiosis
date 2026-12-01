@@ -13,6 +13,13 @@ namespace Shrunk
         public const int Columns = 8;
         public static ItemWall Current { get; private set; }
         public int Shown { get; private set; }
+        readonly StepPad _pad = new StepPad { radius = 2.2f };
+
+        void Update()
+        {
+            var player = PlayerController.Instance;
+            if (player != null && _pad.SteppedOn(transform.position, player.transform.position)) InfoScreen.ShowItems();
+        }
 
         public static ItemWall Place(Vector3 position, Quaternion facing)
         {
@@ -47,7 +54,7 @@ namespace Shrunk
                 mark.transform.localPosition = at + new Vector3(0f, 0f, -0.03f);
                 var text = mark.AddComponent<TextMesh>();
                 text.font = font;
-                mark.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                mark.GetComponent<MeshRenderer>().sharedMaterial = WorldText.Material(font);
                 text.text = "?";
                 text.fontSize = 48;
                 text.characterSize = 0.05f;
@@ -76,7 +83,7 @@ namespace Shrunk
             if (to.magnitude > 3f) return null;
             var library = GameAssets.Instance != null ? GameAssets.Instance.items : null;
             int total = library != null && library.items != null ? library.items.Length : 0;
-            return $"The item wall: {Shown} of {total} found. Gold frames are boss items: each boss leaves its own the first time it is beaten.";
+            return $"The item wall: {Shown} of {total} found. {Interact.Verb} to look at them.";
         }
     }
 
@@ -180,7 +187,8 @@ namespace Shrunk
             meta.samples += letter.gift;
             SaveSystem.Save();
             Sfx.Play(SfxId.Item, 0.5f);
-            if (ScreenCards.Instance != null) ScreenCards.Instance.ShowCard("A LETTER FROM " + letter.from.ToUpperInvariant(), $"\"{letter.text}\"\n(+{letter.gift} samples, folded inside)", 6f);
+            if (InfoScreen.WillShow) InfoScreen.Show(letter.from.ToUpperInvariant(), $"\"{letter.text}\"\n\n+{letter.gift} samples, folded inside", "A letter");
+            else if (ScreenCards.Instance != null) ScreenCards.Instance.ShowCard("A LETTER FROM " + letter.from.ToUpperInvariant(), $"\"{letter.text}\"\n(+{letter.gift} samples, folded inside)", 6f);
             return letter;
         }
 
@@ -188,7 +196,7 @@ namespace Shrunk
         {
             if (_pad.Distance(transform.position, playerPosition) > 2f) return null;
             int waiting = Waiting().Count;
-            return waiting > 0 ? $"The mailbox: {waiting} letter{(waiting == 1 ? "" : "s")}.\n{Interact.Verb} to read." : "The mailbox: nothing yet. Things write to you when you do things to them.";
+            return waiting > 0 ? $"The mailbox: {waiting} letter{(waiting == 1 ? "" : "s")}. {Interact.Verb} to read." : "The mailbox: nothing yet. Things write to you when you do things to them.";
         }
     }
 
@@ -213,7 +221,7 @@ namespace Shrunk
             var text = label.AddComponent<TextMesh>();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.font = font;
-            label.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            label.GetComponent<MeshRenderer>().sharedMaterial = WorldText.Material(font);
             text.text = "QUICK RUN";
             text.fontSize = 48;
             text.characterSize = 0.04f;

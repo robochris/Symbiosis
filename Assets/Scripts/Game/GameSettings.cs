@@ -95,6 +95,13 @@ namespace Shrunk
             set => SetInt("toggleFire", value ? 1 : 0);
         }
 
+        /// <summary>On: 30 frames a second instead of 60, for a cooler phone and a longer battery.</summary>
+        public static bool BatterySaver
+        {
+            get => PlayerPrefs.GetInt(Prefix + "batterysaver", 0) == 1;
+            set => SetInt("batterysaver", value ? 1 : 0);
+        }
+
         /// <summary>On a phone: a short buzz when hurt.</summary>
         public static bool Vibration
         {

@@ -406,7 +406,7 @@ namespace Shrunk
                 var text = _zzz.AddComponent<TextMesh>();
                 var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 text.font = font;
-                _zzz.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+                _zzz.GetComponent<MeshRenderer>().sharedMaterial = WorldText.Material(font);
                 text.text = "Zzz";
                 text.fontSize = 48;
                 text.characterSize = 0.05f;

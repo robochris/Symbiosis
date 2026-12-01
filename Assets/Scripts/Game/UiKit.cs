@@ -81,7 +81,7 @@ namespace Shrunk
         public static Font TextFont => LegacyOnly ? Legacy : Font;
 
         // ----- building -----
-        static RectTransform Child(string name, Transform parent)
+        public static RectTransform Child(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));
             var rect = (RectTransform)go.transform;

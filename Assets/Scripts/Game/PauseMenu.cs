@@ -58,7 +58,7 @@ namespace Shrunk
         // Not in the editor, where a test or a click on another window would pause it.
         void OnApplicationPause(bool paused)
         {
-            if (paused && !_open && !Application.isEditor && _panel != null && !FloorResults.IsOpen) Open();
+            if (paused && !_open && !Application.isEditor && _panel != null && !FloorResults.IsOpen && !InfoScreen.IsOpen) Open();
         }
 
         void OnDestroy()
@@ -120,6 +120,7 @@ namespace Shrunk
             Add("Warning marks", () => new[] { "Red", "Yellow", "Blue" }[GameSettings.WarningColour], () => GameSettings.WarningColour = (GameSettings.WarningColour + 1) % 3);
             Add("Firing (PC)", () => GameSettings.ToggleFire ? "Click to start and stop" : "Hold to fire", () => GameSettings.ToggleFire = !GameSettings.ToggleFire);
             Add("Assist: can't lose", () => GameSettings.NoDeath ? "On" : "Off", () => GameSettings.NoDeath = !GameSettings.NoDeath);
+            Add("Battery saver", () => GameSettings.BatterySaver ? "On (30 fps, cooler phone)" : "Off (60 fps)", () => GameSettings.BatterySaver = !GameSettings.BatterySaver);
             Add("Vibration (phone)", () => GameSettings.Vibration ? "On" : "Off", () => GameSettings.Vibration = !GameSettings.Vibration);
             Add("Touch controls", () => GameSettings.LeftHanded ? "Left-handed" : "Right-handed", () => GameSettings.LeftHanded = !GameSettings.LeftHanded);
             Add("Enemy arrows", () => GameSettings.EnemyArrows ? "On" : "Off", () => GameSettings.EnemyArrows = !GameSettings.EnemyArrows);
@@ -160,10 +161,11 @@ namespace Shrunk
             var button = new GameObject("Pause Button", typeof(RectTransform), typeof(Image));
             _pauseButton = (RectTransform)button.transform;
             _pauseButton.SetParent(transform, false);
-            _pauseButton.anchorMin = _pauseButton.anchorMax = new Vector2(0.5f, 1f);
+            // Top right, just left of where the map sits.
+            _pauseButton.anchorMin = _pauseButton.anchorMax = new Vector2(1f, 1f);
             _pauseButton.pivot = new Vector2(0.5f, 0.5f);
-            _pauseButton.anchoredPosition = new Vector2(265f, -60f);
-            _pauseButton.sizeDelta = new Vector2(70f, 70f);
+            _pauseButton.anchoredPosition = new Vector2(-350f, -76f);
+            _pauseButton.sizeDelta = new Vector2(84f, 84f);
             var round = button.GetComponent<Image>();
             round.sprite = UiKit.Art("circle");
             round.color = new Color(0.04f, 0.06f, 0.1f, 0.5f);
@@ -295,6 +297,7 @@ namespace Shrunk
             var player = PlayerController.Instance;
             var items = player != null ? player.Items : null;
             if (FloorManager.Instance == null || items == null) return lines.ToString().TrimEnd();
+            lines.Append($"Kills this run: {RunState.Kills}\n\n");
             if (items.Collected.Count == 0) return lines.Append("CARRYING\nNothing yet.").ToString();
             lines.Append("CARRYING\n");
             var seen = new System.Collections.Generic.List<ItemType>();
@@ -370,6 +373,7 @@ namespace Shrunk
         {
             // The results screen is a menu of its own; the pause menu waits until it is gone.
             if (FloorResults.IsOpen || FloorResults.ClosedFrame == Time.frameCount) return;
+            if (InfoScreen.IsOpen || InfoScreen.ClosedFrame == Time.frameCount) return;
             var keyboard = Keyboard.current;
             var pad = Gamepad.current;
             bool toggle = (keyboard != null && (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame))

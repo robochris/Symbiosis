@@ -154,6 +154,28 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
+        public IEnumerator Aim_assist_does_not_reach_round_a_wall_or_past_its_range()
+        {
+            var ant = FirstEnemy();
+            Assert.IsNotNull(ant);
+            Vector3 muzzle = _player.weapon.muzzle.position;
+            Vector3 to = Flat(ant.transform.position - _player.transform.position);
+            Assert.IsTrue(Weapon.InSight(muzzle, ant.transform.position), "nothing is in the way yet");
+            float reach = _player.weapon.Reach;
+            Assert.LessOrEqual(reach, 14f, "a shot should not cross a whole room");
+
+            // A wall between the two: no target, so no auto-fire and no bending of shots toward it.
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = Vector3.Lerp(muzzle, ant.transform.position, 0.5f);
+            wall.transform.rotation = Quaternion.LookRotation(to.normalized);
+            wall.transform.localScale = new Vector3(4f, 4f, 0.4f);
+            yield return new WaitForFixedUpdate();
+            Assert.IsFalse(Weapon.InSight(muzzle, ant.transform.position), "the wall did not block the line");
+            if (to.magnitude <= reach) Assert.IsFalse(_player.weapon.HasTarget(to.normalized), "it aimed at an ant behind a wall");
+            Object.Destroy(wall);
+        }
+
+        [UnityTest]
         public IEnumerator Dodge_moves_fast_blocks_damage_and_has_a_cooldown()
         {
             Vector3 start = _player.transform.position;

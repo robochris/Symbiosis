@@ -157,7 +157,7 @@ namespace Shrunk
             var mesh = go.AddComponent<TextMesh>();
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             mesh.font = font;
-            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            go.GetComponent<MeshRenderer>().sharedMaterial = WorldText.Material(font);
             mesh.text = text;
             mesh.fontSize = 48;
             mesh.characterSize = 0.05f;

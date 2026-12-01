@@ -898,6 +898,56 @@ namespace Shrunk.Tests
         }
 
         [UnityTest, Explicit]
+        public IEnumerator Capture_new_hud()
+        {
+            SaveSystem.Profile = "tests";
+            SaveSystem.Wipe();
+            GameSettings.Reset();
+            GameSettings.Radio = 0;
+            InfoScreen.ShowInTests = true;
+            string folder = Path.Combine(Path.GetTempPath(), "shrunk-tests", "shots");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                SceneManager.LoadScene("Run");
+                yield return null;
+                yield return null;
+                PlayerController.Instance.Input.overrideFrame = new InputFrame();
+                yield return new WaitForSecondsRealtime(4f);
+                var hud = Object.FindAnyObjectByType<Hud>();
+                hud.Toast(Hud.DareLine, 20f);
+                yield return new WaitForSecondsRealtime(0.3f);
+                yield return Screen(Path.Combine(folder, "hud-run.png"));
+                hud.ShowHelp();
+                yield return new WaitForSecondsRealtime(0.3f);
+                yield return Screen(Path.Combine(folder, "help.png"));
+                InfoScreen.Instance.Close();
+
+                SaveSystem.Data.meta.xp = 300;
+                SaveSystem.Data.meta.samples = 2563;
+                SaveSystem.Data.meta.itemsFound.AddRange(new[] { 0, 1, 2, 3, 5, 8, 13, 21 });
+                SceneManager.LoadScene("Lab");
+                yield return null;
+                yield return null;
+                PlayerController.Instance.Input.overrideFrame = new InputFrame();
+                yield return new WaitForSecondsRealtime(3f);
+                yield return Screen(Path.Combine(folder, "hud-lab.png"));
+                InfoScreen.ShowItems();
+                InfoScreen.Instance.Select(2);
+                yield return new WaitForSecondsRealtime(0.3f);
+                yield return Screen(Path.Combine(folder, "items.png"));
+                InfoScreen.Instance.Close();
+            }
+            finally
+            {
+                InfoScreen.ShowInTests = false;
+                Time.timeScale = 1f;
+                GameSettings.Reset();
+                SaveSystem.Wipe();
+            }
+        }
+
+        [UnityTest, Explicit]
         public IEnumerator Capture_shelf()
         {
             SaveSystem.Profile = "tests";

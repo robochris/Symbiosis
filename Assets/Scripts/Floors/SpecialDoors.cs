@@ -137,7 +137,7 @@ namespace Shrunk
             var text = sign.AddComponent<TextMesh>();
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.font = font;
-            sign.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            sign.GetComponent<MeshRenderer>().sharedMaterial = WorldText.Material(font);
             text.text = "MANAGEMENT";
             text.fontSize = 48;
             text.characterSize = 0.05f;
