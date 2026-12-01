@@ -26,6 +26,7 @@ namespace Shrunk
         public bool endingSeen;
         /// <summary>The dare room has been pointed out once.</summary>
         public bool dareSeen;
+        public bool hallSeen;
         /// <summary>The Daily Experiment: the day last played ("yyyy-MM-dd"), how far it got, and the streak.</summary>
         public string dailyDate = "";
         public int dailyFloor, dailyBestFloor, dailyStreak, dailyBestStreak;

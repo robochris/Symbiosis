@@ -923,6 +923,77 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
+        public IEnumerator A_new_player_meets_plain_floors_and_the_rest_arrives_a_step_at_a_time()
+        {
+            Unlocks.AllOpen = false;
+            try
+            {
+                SceneManager.LoadScene("Run");
+                yield return null;
+                yield return null;
+                var floors = FloorManager.Instance;
+                var player = PlayerController.Instance;
+                player.Input.overrideFrame = new InputFrame();
+                player.Health.SetInvulnerable(600f);
+                MetaSave meta = SaveSystem.Data.meta;
+
+                // Learning: no halls, no twists, no mutations, no elites.
+                Assert.AreEqual(0, Pacing.Stage);
+                Assert.Less(Pacing.MaxHall(9), 2, "halls before a single run is over");
+                Assert.IsFalse(Pacing.TwistsOpen);
+                Assert.AreEqual(0, Pacing.MutationCap(3));
+                Assert.AreEqual(0f, Pacing.EliteScale);
+                FloorLayout.HallChanceForAll = 1f;
+                FloorManager.TwistChanceForAll = null;
+                floors.twistChance = 1f;
+                floors.BuildFloor(3);
+                yield return null;
+                Assert.AreEqual(0, floors.Layout.halls.Count, "a hall on a new player's floor");
+                Assert.AreEqual(FloorTwist.None, floors.Twist, "a twist on a new player's floor");
+                foreach (var node in floors.Layout.ordered)
+                {
+                    if (node.type != RoomType.Normal) continue;
+                    player.Teleport(floors.RoomAt(node.cell).Centre + new Vector3(RoomShape.TileSize, 0.05f, 0f));
+                    break;
+                }
+                for (float t = 0f; t < 3f && !floors.IsLocked; t += Time.deltaTime) yield return null;
+                Assert.IsTrue(floors.IsLocked);
+                foreach (var enemy in floors.LiveEnemies)
+                {
+                    Assert.AreEqual(0, enemy.Mutations != null ? enemy.Mutations.Active.Count : 0, enemy.name + " is mutated on a new player's floor");
+                    Assert.IsFalse(enemy.IsElite, "an elite on a new player's floor");
+                }
+
+                // After a first run: small halls on later floors, but not the first floor of a world.
+                meta.deaths = 1;
+                Assert.AreEqual(2, Pacing.MaxHall(9));
+                Assert.Less(Pacing.MaxHall(1), 2);
+                // A boss beaten: twists, a little mutation, some elites, halls of three.
+                meta.bossesBeaten = 1;
+                meta.extractions = 1;
+                Assert.AreEqual(1, Pacing.Stage);
+                Assert.IsTrue(Pacing.TwistsOpen);
+                Assert.AreEqual(3, Pacing.MaxHall(9));
+                Assert.AreEqual(0.5f, Pacing.EliteScale);
+                // Two worlds' bosses: everything.
+                foreach (var key in BossEnemy.Trophies.Keys) { meta.specimens.Add(key); if (meta.specimens.Count >= 2) break; }
+                Assert.AreEqual(3, Pacing.Stage);
+                Assert.AreEqual(4, Pacing.MaxHall(9));
+                Assert.AreEqual(2, Pacing.MaxHall(3), "early floors of a world keep their halls small");
+
+                // Every world deeper, a little tougher.
+                Assert.AreEqual(1f, Pacing.DepthHealth(1));
+                Assert.Greater(Pacing.DepthHealth(3), Pacing.DepthHealth(2));
+                Assert.LessOrEqual(Pacing.DepthHealth(20), 1.5f);
+            }
+            finally
+            {
+                Unlocks.AllOpen = true;
+                FloorLayout.HallChanceForAll = null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Every_mini_boss_is_more_than_a_small_copy_of_its_boss()
         {
             SceneManager.LoadScene("Run");

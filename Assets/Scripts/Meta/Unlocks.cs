@@ -29,7 +29,7 @@ namespace Shrunk
         /// <summary>Tests open everything, so each can try what it is about.</summary>
         public static bool AllOpen;
 
-        static int WorldBosses(MetaSave meta)
+        public static int WorldBosses(MetaSave meta)
         {
             int count = 0;
             foreach (var key in meta.specimens) if (BossEnemy.Trophies.ContainsKey(key)) count++;

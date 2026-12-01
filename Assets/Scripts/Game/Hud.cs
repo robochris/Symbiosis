@@ -294,6 +294,12 @@ namespace Shrunk
             if (node == null || node == _announced || node.cleared || floors.CurrentRoom == null) return;
             _announced = node;
             string hint = RoomDressing.HintFor(floors.CurrentRoom.Shape.feature);
+            if (floors.Layout.InHall(node.cell) && !SaveSystem.Data.meta.hallSeen)
+            {
+                SaveSystem.Data.meta.hallSeen = true;
+                SaveSystem.Save();
+                hint = $"A hall: {floors.Layout.HallCells(node.cell).Count} rooms with the walls knocked through. It is one fight: every door shuts until all of it is clear.";
+            }
             if (hint != null) Toast(hint, 3.5f);
         }
 

@@ -99,8 +99,9 @@ namespace Shrunk
         // Joins some of the ordinary through-rooms into halls, on dice of their own so the floor is otherwise exactly
         // what it would have been. Never the start, the exit or a dead end (the shop, the treasure, the dare, a vault
         // or the machine want those), and never on a boss's floor, which has its arena instead.
-        void TryAddHalls(int seed)
+        void TryAddHalls(int seed, int maxHall)
         {
+            if (maxHall < 2) return;
             var rng = new System.Random(seed ^ 0x4A11B16);
             float chance = HallChanceForAll ?? HallChance / 100f;
             if (rng.NextDouble() >= chance) return;
@@ -115,7 +116,7 @@ namespace Shrunk
                 Vector2Int first = candidates[rng.Next(candidates.Count)];
                 if (InHall(first)) continue;
                 int roll = rng.Next(100);
-                int size = roll < 50 ? 2 : roll < 82 ? 3 : 4;
+                int size = Mathf.Min(maxHall, roll < 50 ? 2 : roll < 82 ? 3 : 4);
                 var group = new List<Vector2Int> { first };
                 while (group.Count < size)
                 {
@@ -281,7 +282,8 @@ namespace Shrunk
         /// <summary>The same seed and room count always give the same floor.</summary>
         /// <param name="bossArena">Boss floors: the exit room becomes a 2 by 2 arena where there is space for one.</param>
         /// <param name="secret">Ask for a fourth dead end, walled up as a secret room.</param>
-        public static FloorLayout Generate(int seed, int targetRooms, bool bossArena = false, bool secret = false)
+        /// <param name="maxHall">The most squares a hall may have; below 2, none (see Pacing).</param>
+        public static FloorLayout Generate(int seed, int targetRooms, bool bossArena = false, bool secret = false, int maxHall = 4)
         {
             targetRooms = Mathf.Max(4, targetRooms);
             var rng = new System.Random(seed);
@@ -341,7 +343,7 @@ namespace Shrunk
             if (secret && deadEnds.Count > 3) layout.rooms[deadEnds[3]].type = RoomType.Secret;
 
             if (bossArena) layout.TryAddArena();
-            else layout.TryAddHalls(seed);
+            else layout.TryAddHalls(seed, maxHall);
             return layout;
         }
 

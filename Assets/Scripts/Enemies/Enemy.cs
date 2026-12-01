@@ -80,6 +80,8 @@ namespace Shrunk
         public static float HealthScale = 1f, PressureRush = 1f;
         /// <summary>The floor's twist: tougher (Blood Moon, Giants) and bigger (Giants).</summary>
         public static float TwistHealth = 1f, TwistSize = 1f;
+        /// <summary>Tougher the more worlds deep the run is (see Pacing).</summary>
+        public static float DepthHealth = 1f;
         int _bornMaxHealth;
 
         protected CharacterController Controller { get; private set; }
@@ -175,7 +177,7 @@ namespace Shrunk
             // Health as built, scaled for the run's pressure. Worked out from the built figure each time, so a pooled
             // enemy never compounds it.
             if (_bornMaxHealth <= 0) _bornMaxHealth = Health.maxHealth;
-            Health.SetMaxHealth(Mathf.CeilToInt(_bornMaxHealth * HealthScale * TwistHealth), true);
+            Health.SetMaxHealth(Mathf.CeilToInt(_bornMaxHealth * HealthScale * TwistHealth * DepthHealth), true);
             if (TwistSize != 1f && !(this is BossEnemy))
             {
                 BaseScale = TwistSize;

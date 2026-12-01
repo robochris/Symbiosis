@@ -226,6 +226,8 @@ namespace Shrunk
         void OnDisable()
         {
             WorldPrompt.Remove(PortalPrompt);
+            // Out of the run, enemies (the lab's range, the arena) are back to their own health.
+            Enemy.DepthHealth = 1f;
             Enemy.SummonRequested -= OnSummon;
             Enemy.MinionRequested -= OnMinion;
             FinchNotes.Found -= OnNoteFound;
@@ -265,7 +267,8 @@ namespace Shrunk
 
             FloorNumber = number;
             int seed = seedOverride != 0 ? seedOverride : fixedSeed != 0 ? fixedSeed + number : UnityEngine.Random.Range(1, int.MaxValue);
-            Twist = twistOverride ?? FloorTwists.Roll(seed, number, biome, TwistChanceForAll ?? twistChance, dailyTwist);
+            Twist = twistOverride ?? FloorTwists.Roll(seed, number, biome, TwistChanceForAll ?? (Pacing.TwistsOpen ? twistChance : 0f), dailyTwist);
+            Enemy.DepthHealth = Pacing.DepthHealth(depth);
             if (twistOneFloor && number > 0)
             {
                 // Spent on this floor; the next goes back to chance.
@@ -281,7 +284,7 @@ namespace Shrunk
             // Now and then a floor has a dead end to spare, walled up with something in it.
             bool secret = FloorLayout.FloorInBiome(number) >= 2 && !InSpecial && !InGauntlet && !biome.isBottom
                           && new System.Random(seed ^ 0x5EC2E7).NextDouble() < (SecretWall.ChanceForAll ?? SecretWall.Chance);
-            Layout = FloorLayout.Generate(seed, FloorLayout.RoomCountForFloor(number), FloorLayout.IsBossFloor(number), secret);
+            Layout = FloorLayout.Generate(seed, FloorLayout.RoomCountForFloor(number), FloorLayout.IsBossFloor(number), secret, Pacing.MaxHall(FloorLayout.FloorInBiome(number)));
             // Nobody is dared on the first floor, or at the bottom: there the room is just a room.
             if (number < 2 || biome.isBottom || InSpecial)
             {
@@ -983,9 +986,9 @@ namespace Shrunk
             }
 
             var rng = new System.Random(UnityEngine.Random.Range(0, int.MaxValue));
-            int budget = MutationBudget.MaxPoints(depth, FloorInBiome) + extraBudget;
+            int budget = Mathf.Min(MutationBudget.MaxPoints(depth, FloorInBiome) + extraBudget, Pacing.MutationCap(FloorInBiome));
             // Some rooms have an elite: the first ant in gets a full load of mutations, more health and a crown.
-            float eliteChance = eliteChanceOverride >= 0f ? eliteChanceOverride : MutationBudget.EliteChance(depth, FloorInBiome);
+            float eliteChance = eliteChanceOverride >= 0f ? eliteChanceOverride : MutationBudget.EliteChance(depth, FloorInBiome) * Pacing.EliteScale;
             bool elite = !noElite && (forceElite || rng.NextDouble() < eliteChance);
             // Now and then the rival turns up for the fight as well.
             var rivalPrefab = GameAssets.Instance != null ? GameAssets.Instance.rivalPrefab : null;
