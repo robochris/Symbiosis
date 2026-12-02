@@ -361,6 +361,39 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
+        public IEnumerator A_fall_shows_how_the_run_went_before_going_home()
+        {
+            FloorResults.ShowInTests = true;
+            try
+            {
+                yield return Load("Run");
+                RunState.AddSamples(100);
+                RunState.AddKill();
+                Player.Health.Kill();
+                for (float t = 0f; t < 4f && !FloorResults.ShowingDeath; t += Time.unscaledDeltaTime) yield return null;
+                Assert.IsTrue(FloorResults.ShowingDeath, "no page after the fall");
+                Assert.AreEqual("Run", SceneManager.GetActiveScene().name, "went home before the page was read");
+                Assert.AreEqual(0f, Time.timeScale, "the world plays on under the page");
+                Assert.AreEqual(1, FloorResults.Instance.Choices.Count);
+                Assert.IsTrue(FloorResults.Instance.Choices[0].home);
+
+                // Not yet does nothing here: there is no going back to the room.
+                FloorResults.Instance.NotYet();
+                Assert.IsTrue(FloorResults.ShowingDeath, "not yet closed the page after a fall");
+
+                FloorResults.Instance.Continue();
+                Assert.IsFalse(FloorResults.IsOpen);
+                yield return WaitForScene("Lab", 4f);
+                Assert.AreEqual(25, SaveSystem.Data.meta.samples);
+                Assert.IsNull(RunDirector.LastSummary, "the lab said it all again on a card");
+            }
+            finally
+            {
+                FloorResults.ShowInTests = false;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Sample_Pouch_keeps_more_on_death()
         {
             Upgrades.SetLevel(UpgradeType.SamplePouch, 2);

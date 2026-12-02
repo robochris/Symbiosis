@@ -155,6 +155,36 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
+        public IEnumerator A_shop_faces_its_door_with_the_wares_in_front_of_the_merchant()
+        {
+            for (int number = 1; number <= 6; number++)
+            {
+                _floors.BuildFloor(number);
+                yield return null;
+                RoomNode shop = null;
+                foreach (var node in _floors.Layout.ordered) if (node.type == RoomType.Shop) shop = node;
+                Assert.IsNotNull(shop, $"floor {number} has no shop");
+                Vector2Int door = Vector2Int.zero;
+                for (int side = 0; side < 4; side++) if ((shop.doors & (Doors)(1 << side)) != 0) door = FloorLayout.Directions[side];
+                var towardDoor = new Vector3(door.x, 0f, door.y);
+                Room room = _floors.RoomAt(shop.cell);
+
+                var merchant = room.transform.Find("ShopStall(Clone)/Beetle Merchant");
+                Assert.IsNotNull(merchant, "no merchant in the shop");
+                Assert.Less(Vector3.Dot(merchant.position - room.Centre, towardDoor), -1f, $"floor {number}: the merchant is not behind the counter, seen from the door");
+                int wares = 0;
+                foreach (var pickup in Pickup.All)
+                {
+                    if (pickup == null || pickup.kind != PickupKind.Item || pickup.price <= 0) continue;
+                    if ((pickup.transform.position - room.Centre).sqrMagnitude > 50f) continue;
+                    wares++;
+                    Assert.Greater(Vector3.Dot(pickup.transform.position - room.Centre, towardDoor), 1f, $"floor {number}: {pickup.name} is round the back of the stall");
+                }
+                Assert.AreEqual(3, wares, $"floor {number}: the shop does not have three things for sale");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator The_squares_of_a_hall_fight_as_one_room()
         {
             FloorLayout.HallChanceForAll = 1f;

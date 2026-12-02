@@ -153,6 +153,34 @@ namespace Shrunk
             return true;
         }
 
+        /// <summary>
+        /// The player fell: the whole run's numbers on one page, a word of help, and one way on, home. Says false when
+        /// the screens are off and the caller should just go.
+        /// </summary>
+        public static bool OfferDeath(FloorManager floors, int kept, string line, System.Action home)
+        {
+            if (!WillShow || _instance == null || floors == null) return false;
+            if (_instance._open) _instance.Close();
+            _instance._floors = floors;
+            _instance._death = true;
+            _instance._deathKept = kept;
+            _instance._deathLine = line;
+            _instance._deathHome = home;
+            _instance._choices.Clear();
+            _instance._choices.Add(new Choice { title = "BACK TO THE LAB", line = "", tint = UiKit.Accent, home = true });
+            _instance._selected = 0;
+            _instance.Show();
+            return true;
+        }
+
+        /// <summary>True while the page up is the one for a fall.</summary>
+        public static bool ShowingDeath => IsOpen && _instance._death;
+
+        bool _death;
+        int _deathKept;
+        string _deathLine;
+        System.Action _deathHome;
+
         /// <summary>Shows the screens for this floor's ways on.</summary>
         public void Open(FloorManager floors)
         {
@@ -214,6 +242,13 @@ namespace Shrunk
             if (!_open || index < 0 || index >= _choices.Count) return;
             var choice = _choices[index];
             var floors = _floors;
+            if (_death)
+            {
+                var home = _deathHome;
+                Close();
+                home?.Invoke();
+                return;
+            }
             Close();
             _news.Clear();
             if (floors == null) return;
@@ -228,7 +263,7 @@ namespace Shrunk
         /// <summary>Back to the room, with nothing chosen.</summary>
         public void NotYet()
         {
-            if (!_open) return;
+            if (!_open || _death) return;
             Close();
             Sfx.Play(SfxId.Blocked);
         }
@@ -236,6 +271,8 @@ namespace Shrunk
         void Close()
         {
             _open = false;
+            _death = false;
+            _deathHome = null;
             ClosedFrame = Time.frameCount;
             if (_root != null) Destroy(_root.gameObject);
             _root = null;
@@ -287,10 +324,17 @@ namespace Shrunk
             UiKit.Place(glow.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(1600f, 700f));
             UiKit.Fill(UiKit.Image(_root, "vignette", new Color(1f, 1f, 1f, 0.9f), "Vignette").rectTransform);
 
-            if (page == Page.Stats) BuildStats(tint);
+            if (_death) BuildDeath();
+            else if (page == Page.Stats) BuildStats(tint);
             else BuildWhereNext();
 
-            // Back to the room: to pick up the boss's drop, shop, or look round once more.
+            // Back to the room: to pick up the boss's drop, shop, or look round once more. Not after a fall.
+            _back = null;
+            if (_death)
+            {
+                Highlight();
+                return;
+            }
             _back = UiKit.Panel(_root, "Not Yet", new Color(1f, 1f, 1f, 0.1f));
             var backImage = _back.GetComponent<Image>();
             if (backImage != null) { backImage.sprite = UiKit.Art("pill"); backImage.type = Image.Type.Sliced; }
@@ -375,6 +419,72 @@ namespace Shrunk
             string go = WorldChoices > 0 ? "CONTINUE" : _choices.Count > 0 ? (_choices[0].down ? "DOWN TO " + _choices[0].title : _choices[0].title) : "CONTINUE";
             _continue = Pill("Continue", go, UiKit.Accent, new Vector2(0f, 100f), new Vector2(520f, 100f), 40, true);
             Hint(Touch ? "Tap to go on" : "Enter / Space to go on  ·  Esc: not yet");
+        }
+
+        // After a fall: where, what the run came to, what was carried, the XP it was worth, and a word of help.
+        void BuildDeath()
+        {
+            var floors = _floors;
+            var player = PlayerController.Instance;
+            var biome = floors.biome;
+            Color tint = UiKit.Coral;
+
+            var k = UiKit.Label(_root, "Kicker", Spaced($"YOU FELL ON FLOOR {floors.FloorNumber}"), 28, tint, TextAnchor.MiddleCenter, true);
+            UiKit.Place(k.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(1400f, 40f));
+            Heading = biome != null ? (biome.isBottom ? "DR. FINCH, MISPLACED" : biome.displayName.ToUpperInvariant()) : "LOST";
+            var h = UiKit.Label(_root, "Heading", Heading, 88, UiKit.Cream, TextAnchor.MiddleCenter, true);
+            UiKit.Place(h.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -188f), new Vector2(1700f, 104f));
+            if (!string.IsNullOrEmpty(_deathLine))
+            {
+                var v = UiKit.Label(_root, "Verdict", _deathLine, 28, UiKit.Dim, TextAnchor.MiddleCenter);
+                v.fontStyle = FontStyle.Italic;
+                v.horizontalOverflow = HorizontalWrapMode.Wrap;
+                UiKit.Place(v.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -272f), new Vector2(1400f, 70f));
+            }
+
+            int seconds = Mathf.RoundToInt(Time.timeSinceLevelLoad);
+            Stat(0, $"{seconds / 60}:{seconds % 60:00}", "TIME");
+            Stat(1, RunState.Kills.ToString(), "KILLS");
+            Stat(2, (floors.depth > 1 ? floors.depth + "·" : "") + floors.FloorInBiome, floors.depth > 1 ? "WORLD·FLOOR" : "FLOOR");
+            Stat(3, "+" + _deathKept, "SAMPLES KEPT");
+
+            var carried = new List<ItemDefinition>();
+            if (player != null && player.Items != null)
+            {
+                var seen = new HashSet<ItemType>();
+                foreach (var item in player.Items.Collected) if (seen.Add(item.type)) carried.Add(item);
+            }
+            Section("Carried", carried.Count > 0 ? $"CARRIED  ·  {carried.Count}" : "CARRIED", new Vector2(0f, -470f));
+            if (carried.Count == 0)
+            {
+                var none = UiKit.Label(_root, "Nothing", "Nothing this time. The shops take coins; spend them.", 28, UiKit.Dim);
+                UiKit.Place(none.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -545f), new Vector2(1100f, 40f));
+            }
+            else
+            {
+                int shown = Mathf.Min(carried.Count, 7);
+                for (int i = 0; i < shown; i++)
+                {
+                    float x = (i - (shown - 1) * 0.5f) * 140f;
+                    ItemTile(carried[i], new Vector2(x, -565f), i == shown - 1 && carried.Count > shown ? carried.Count - shown : 0);
+                }
+            }
+
+            XpShown = Mathf.Max(0, Progress.RunXp);
+            _xpTo = Progress.Xp;
+            _xpFrom = Mathf.Max(0, _xpTo - XpShown);
+            _barLevel = Progress.LevelFor(_xpFrom);
+            BuildXpBar(tint);
+
+            if (_news.Count > 0)
+            {
+                string words = string.Join("     ·     ", _news.GetRange(0, Mathf.Min(2, _news.Count)));
+                var star = UiKit.Label(_root, "New", "NEW  " + words, 26, UiKit.Gold);
+                UiKit.Place(star.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -895f), new Vector2(1500f, 40f));
+            }
+
+            _continue = Pill("Continue", "BACK TO THE LAB", UiKit.Accent, new Vector2(0f, 100f), new Vector2(560f, 100f), 40, true);
+            Hint(Touch ? "Tap to go home" : "Enter / Space to go home");
         }
 
         void BuildXpBar(Color tint)
@@ -573,7 +683,7 @@ namespace Shrunk
                 if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) move--;
                 if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) move++;
                 confirm |= keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame;
-                if (keyboard.escapeKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame) { NotYet(); return; }
+                if (keyboard.escapeKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame) { if (_death) Continue(); else NotYet(); return; }
             }
             if (pad != null)
             {

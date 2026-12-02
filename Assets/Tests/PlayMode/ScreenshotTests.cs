@@ -898,6 +898,75 @@ namespace Shrunk.Tests
         }
 
         [UnityTest, Explicit]
+        public IEnumerator Capture_phone()
+        {
+            SaveSystem.Profile = "tests";
+            SaveSystem.Wipe();
+            GameSettings.Reset();
+            GameSettings.Radio = 0;
+            FloorResults.ShowInTests = true;
+            string folder = Path.Combine(Path.GetTempPath(), "shrunk-tests", "shots");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                SceneManager.LoadScene("Run");
+                yield return null;
+                yield return null;
+                var player = PlayerController.Instance;
+                player.Input.overrideFrame = new InputFrame();
+                player.Health.SetInvulnerable(600f);
+                var touch = Object.FindAnyObjectByType<TouchControls>();
+                touch.simulateInEditor = true;
+                touch.enabled = false;
+                touch.enabled = true;
+                RunState.AddCoins(23);
+                RunState.AddSamples(41);
+                foreach (var type in new[] { ItemType.SugarCube, ItemType.NeedleTip, ItemType.AcidGland, ItemType.FireflyLantern, ItemType.CompoundEye })
+                    player.Items.Add(GameAssets.Instance.items.Get(type));
+                player.Health.SetMaxHealth(5, true);
+                // A Pixel's shape (20:9) with the camera hole on the left.
+                SafeArea.Override = new Rect(UnityEngine.Screen.width * 0.05f, 0f, UnityEngine.Screen.width * 0.93f, UnityEngine.Screen.height);
+                SafeArea.FitNow();
+                yield return new WaitForSecondsRealtime(4f);
+                yield return Screen(Path.Combine(folder, "phone-hud.png"), 2400, 1080);
+                PauseMenu.Instance.Open();
+                yield return null;
+                yield return Screen(Path.Combine(folder, "phone-pause.png"), 2400, 1080);
+                PauseMenu.Instance.ShowPage(1);
+                yield return null;
+                yield return Screen(Path.Combine(folder, "phone-pause-2.png"), 2400, 1080);
+                PauseMenu.Instance.ShowPage(0);
+                yield return null;
+                yield return Screen(Path.Combine(folder, "tablet-pause.png"), 1440, 1080);
+                PauseMenu.Instance.Close();
+
+                RoomNode shop = null;
+                foreach (var node in FloorManager.Instance.Layout.ordered) if (node.type == RoomType.Shop) shop = node;
+                var room = FloorManager.Instance.RoomAt(shop.cell);
+                Vector2Int door = Vector2Int.zero;
+                for (int side = 0; side < 4; side++) if ((shop.doors & (Doors)(1 << side)) != 0) door = FloorLayout.Directions[side];
+                var towardDoor = new Vector3(door.x, 0f, door.y);
+                player.Teleport(room.Centre + towardDoor * 7f + Vector3.up * 0.05f);
+                player.transform.rotation = Quaternion.LookRotation(-towardDoor);
+                yield return new WaitForSeconds(1.5f);
+                yield return Screen(Path.Combine(folder, "phone-shop.png"), 2400, 1080);
+
+                player.Health.SetInvulnerable(0f);
+                player.Health.Kill();
+                for (float t = 0f; t < 4f && !FloorResults.ShowingDeath; t += Time.unscaledDeltaTime) yield return null;
+                yield return new WaitForSecondsRealtime(2.5f);
+                yield return Screen(Path.Combine(folder, "phone-fell.png"), 2400, 1080);
+            }
+            finally
+            {
+                SafeArea.Override = null;
+                SafeArea.FitNow();
+                FloorResults.ShowInTests = false;
+                GameSettings.Reset();
+            }
+        }
+
+        [UnityTest, Explicit]
         public IEnumerator Capture_new_hud()
         {
             SaveSystem.Profile = "tests";
@@ -1447,11 +1516,13 @@ namespace Shrunk.Tests
 
         // Draws the HUD into the picture too. Headless Unity can't grab the real screen, so for the moment of the
         // picture the HUD canvas is attached to the camera instead of sitting on top of the screen.
-        static IEnumerator Screen(string path)
+        static IEnumerator Screen(string path) => Screen(path, 1280, 720);
+
+        static IEnumerator Screen(string path, int width, int height)
         {
             var cam = Camera.main;
             var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
-            var target = new RenderTexture(1280, 720, 24);
+            var target = new RenderTexture(width, height, 24);
             cam.targetTexture = target;
             foreach (var canvas in canvases)
             {

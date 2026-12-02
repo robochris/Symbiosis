@@ -13,7 +13,7 @@ namespace Shrunk
     {
         [Tooltip("The squares are created inside this rect and scaled to fit it.")]
         public RectTransform container;
-        public float maxTileSize = 30f;
+        public float maxTileSize = 40f;
         public float gap = 4f;
 
         public Color startColor = new Color(0.45f, 0.95f, 1f);
@@ -28,6 +28,7 @@ namespace Shrunk
         /// <summary>The "you are here" pointer. Its position is where you are; its up is where you are looking.</summary>
         public RectTransform Pointer { get; private set; }
         float _pitch;
+        Vector2 _room;
         Vector2 _centre;
 
         readonly Dictionary<Vector2Int, Image> _tiles = new Dictionary<Vector2Int, Image>();
@@ -68,7 +69,14 @@ namespace Shrunk
             }
 
             int columns = maxX - minX + 1, rows = maxY - minY + 1;
-            float pitch = Mathf.Min(maxTileSize + gap, container.rect.width / columns, container.rect.height / rows);
+            if (_room.x <= 0f) _room = container.rect.size;
+            float pitch = Mathf.Min(maxTileSize + gap, _room.x / columns, _room.y / rows);
+            // The card is as big as the floor's map and no bigger, tucked under the pause button in the corner.
+            container.sizeDelta = new Vector2(columns * pitch, rows * pitch);
+            var frame = (RectTransform)transform;
+            frame.pivot = new Vector2(1f, 1f);
+            frame.sizeDelta = container.sizeDelta + new Vector2(28f, 28f);
+            frame.anchoredPosition = new Vector2(-34f, -128f);
             var centre = new Vector2((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
 
             foreach (var node in floors.Layout.ordered)
@@ -181,6 +189,27 @@ namespace Shrunk
                 tile.color = color;
                 tile.rectTransform.localScale = Vector3.one * (current ? 1.25f : 1f);
             }
+            FitCard();
+        }
+
+        // The card hugs the squares that are showing, so it starts small and grows as the floor is found.
+        void FitCard()
+        {
+            bool any = false;
+            Vector2 min = Vector2.zero, max = Vector2.zero;
+            foreach (var tile in _tiles.Values)
+            {
+                if (!tile.enabled) continue;
+                var rect = tile.rectTransform;
+                Vector2 lo = rect.anchoredPosition - rect.sizeDelta * 0.5f, hi = rect.anchoredPosition + rect.sizeDelta * 0.5f;
+                if (!any) { min = lo; max = hi; any = true; }
+                else { min = Vector2.Min(min, lo); max = Vector2.Max(max, hi); }
+            }
+            if (!any) return;
+            var frame = (RectTransform)transform;
+            Vector2 size = Vector2.Max(max - min + new Vector2(36f, 36f), new Vector2(110f, 110f));
+            frame.sizeDelta = size;
+            container.anchoredPosition = -(min + max) * 0.5f;
         }
 
         static List<Vector2Int> ArenaCells(FloorLayout layout)

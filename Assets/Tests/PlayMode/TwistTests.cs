@@ -19,6 +19,7 @@ namespace Shrunk.Tests
         {
             SaveSystem.Profile = "tests";
             SaveSystem.Wipe();
+            GameSettings.Reset(); // the radio on, whatever a picture-taking test left it at
             Radio.Forget();
             SceneManager.LoadScene("Run");
             yield return null;

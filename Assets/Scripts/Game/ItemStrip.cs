@@ -47,7 +47,7 @@ namespace Shrunk
             var player = PlayerController.Instance;
             bool inRun = player != null && player.Items != null && FloorManager.Instance != null;
             // Out of the way while playing: the build is looked at from the pause menu.
-            bool show = inRun && PauseMenu.IsOpen;
+            bool show = false; // the pause menu draws the build itself now
             if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 0.25f;

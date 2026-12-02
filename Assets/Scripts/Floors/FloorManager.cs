@@ -657,7 +657,12 @@ namespace Shrunk
                 else if (node.type == RoomType.Shop)
                 {
                     var picks = assets.items.RandomCommon(rng, 3);
-                    Vector3[] spots = { new Vector3(-2f, 0f, -1.7f), new Vector3(0f, 0f, -2.3f), new Vector3(2f, 0f, -1.7f) };
+                    // The stall faces the way in: walking through the door, the wares are in front of the counter and
+                    // the merchant behind it, never the merchant's back.
+                    Quaternion face = ShopFacing(node);
+                    Transform stall = room.transform.Find("ShopStall(Clone)");
+                    if (stall != null) stall.rotation = face;
+                    Vector3[] spots = { face * new Vector3(-2f, 0f, -1.7f), face * new Vector3(0f, 0f, -2.3f), face * new Vector3(2f, 0f, -1.7f) };
                     bool sale = Twist == FloorTwist.Sale;
                     for (int i = 0; i < picks.Count; i++)
                     {
@@ -665,17 +670,35 @@ namespace Shrunk
                         Pickup.Item(picks[i], room.Centre + spots[i], sale ? FloorTwists.Discount(price) : price);
                     }
                     // And something to eat, beside the counter. Both stay inside the square every room keeps clear round its middle.
-                    Pickup.Health(room.Centre + new Vector3(2.6f, 0f, 0.9f), sale ? FloorTwists.Discount(Pickup.CrumbPrice) : Pickup.CrumbPrice);
+                    Pickup.Health(room.Centre + face * new Vector3(2.6f, 0f, 0.9f), sale ? FloorTwists.Discount(Pickup.CrumbPrice) : Pickup.CrumbPrice);
                     // On the other side, the bell: a few coins for three different things.
-                    ShopReroll.Create(room, room.Centre + new Vector3(-2.6f, 0f, 0.9f), spots, assets.coin, assets.note).sale = sale;
+                    ShopReroll.Create(room, room.Centre + face * new Vector3(-2.6f, 0f, 0.9f), spots, assets.coin, assets.note).sale = sale;
                     // Now and then, once the notebook is complete: a box in the corner, and the real management.
                     bool catsLetIn = CatFlapChanceForAll.HasValue || Achievements.Has(AchievementId.PaperTrail);
                     if (catsLetIn && !InSpecial && !InGauntlet && !biome.isBottom && bottomBiome != null && rng.NextDouble() < (CatFlapChanceForAll ?? catFlapChance))
                     {
-                        CatFlap = CatFlap.Create(room, room.Centre + new Vector3(0f, 0f, 2.8f));
+                        CatFlap = CatFlap.Create(room, room.Centre + face * new Vector3(0f, 0f, 2.8f));
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Which way a shop's stall turns so its front (the wares, local -z) faces the room's way in: its one door, or
+        /// the door toward the start if it has more.
+        /// </summary>
+        public Quaternion ShopFacing(RoomNode node)
+        {
+            Vector2Int toward = Vector2Int.down;
+            int nearest = int.MaxValue;
+            for (int side = 0; side < 4; side++)
+            {
+                if ((node.doors & (Doors)(1 << side)) == 0) continue;
+                Vector2Int d = FloorLayout.Directions[side];
+                int distance = Layout.rooms.TryGetValue(node.cell + d, out var next) ? next.distance : int.MaxValue - 1;
+                if (distance < nearest) { nearest = distance; toward = d; }
+            }
+            return Quaternion.Euler(0f, Mathf.Atan2(-toward.x, -toward.y) * Mathf.Rad2Deg, 0f);
         }
 
         /// <summary>The page of Dr. Finch's notebook hidden on this floor, if there is one and it has not been taken.</summary>

@@ -393,6 +393,7 @@ namespace Shrunk
             LastRunMessage = IsDescent
                 ? (IsMachine ? "The machine won that one. Its parts are still in. Go again from the panel." : "You fell at the bottom. The door is still there, whatever the radio says.")
                 : $"You fell on floor {floor}. {Mathf.RoundToInt(share * 100f)}% of your samples made it home: {kept}." + Tally() + AfterDeath(floor);
+            _deathKept = kept;
             StartCoroutine(GoHome());
         }
 
@@ -504,11 +505,33 @@ namespace Shrunk
             return where.Length > 0 ? text + $", last seen in {where}." : text + ".";
         }
 
+        int _deathKept;
+
         IEnumerator GoHome()
         {
             if (_player != null && _player.visual != null) _player.visual.gameObject.SetActive(false);
             yield return new WaitForSeconds(deathDelay);
+            // A page of how the run went, here where it ended, rather than a moment's card in the lab.
+            string help = DeathHelp();
+            if (!IsDescent && FloorResults.OfferDeath(_floors, _deathKept, help, () => Fade.LoadScene(labScene)))
+            {
+                LastSummary = null; // said already
+                yield break;
+            }
             Fade.LoadScene(labScene);
+        }
+
+        // The tip or the word from Finch in the message for the lab, without the numbers before it.
+        string DeathHelp()
+        {
+            string message = LastRunMessage ?? "";
+            int tip = message.IndexOf(" Tip: ", System.StringComparison.Ordinal);
+            if (tip >= 0) return message.Substring(tip + 1);
+            int finch = message.IndexOf(" Finch ", System.StringComparison.Ordinal);
+            if (finch >= 0) return message.Substring(finch + 1);
+            int relaxed = message.IndexOf(" If it is all", System.StringComparison.Ordinal);
+            if (relaxed >= 0) return message.Substring(relaxed + 1);
+            return ScreenCards.Instance != null ? ScreenCards.Verdict(ScreenCards.Instance.WorldHits) : "";
         }
 
         // "...and whenever the app goes to the background."

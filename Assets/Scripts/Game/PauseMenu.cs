@@ -63,6 +63,7 @@ namespace Shrunk
 
         void OnDestroy()
         {
+            if (_panel != null) Destroy(_panel);
             if (Instance == this)
             {
                 Instance = null;
@@ -74,31 +75,43 @@ namespace Shrunk
 
         void Build()
         {
-            _panel = new GameObject("Pause Menu", typeof(RectTransform), typeof(Image));
-            var panel = (RectTransform)_panel.transform;
-            panel.SetParent(transform, false);
-            panel.anchorMin = Vector2.zero;
-            panel.anchorMax = Vector2.one;
-            panel.offsetMin = panel.offsetMax = Vector2.zero;
-            _panel.GetComponent<Image>().color = new Color(0.03f, 0.04f, 0.07f, 0.9f);
-            var corners = new GameObject("Corners", typeof(RectTransform), typeof(Image));
-            UiKit.Fill((RectTransform)corners.transform).SetParent(panel, false);
-            UiKit.Fill((RectTransform)corners.transform);
-            corners.GetComponent<Image>().sprite = UiKit.Art("vignette");
-            corners.GetComponent<Image>().raycastTarget = false;
+            _panel = new GameObject("Pause Menu", typeof(Canvas), typeof(CanvasScaler));
+            var canvas = _panel.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 90; // over the HUD, the radio, the cards and the results
+            var scaler = _panel.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 1f;
+            var shade = UiKit.Image(_panel.transform, "circle", new Color(0.025f, 0.035f, 0.06f, 0.96f), "Shade");
+            shade.sprite = null;
+            UiKit.Fill(shade.rectTransform);
+            var corners = UiKit.Image(_panel.transform, "vignette", Color.white, "Corners");
+            UiKit.Fill(corners.rectTransform);
 
-            var heading = MakeText(panel, "PAUSED", 56, new Vector2(0f, 445f), new Vector2(900f, 70f));
-            heading.fontStyle = FontStyle.Bold;
-            heading.color = UiKit.Cream;
-            // A card behind what is being carried, down the left.
+            // Everything sits in one block in the middle, 1400 wide: the run on the left, the options on the right.
+            var body = UiKit.Child("Body", _panel.transform);
+            UiKit.Place(body, new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(1400f, 900f));
+            var panel = body;
+
+            var heading = UiKit.Label(panel, "Heading", "PAUSED", 52, UiKit.Cream, TextAnchor.MiddleLeft, true);
+            UiKit.Place(heading.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 20f), new Vector2(600f, 70f), new Vector2(0f, 0f));
+
+            // The run, down the left: the level and the bar, the counts, and what is being carried.
             var carryCard = UiKit.Panel(panel, "Carrying Card", UiKit.Ink);
-            UiKit.Place(carryCard, new Vector2(0.5f, 0.5f), new Vector2(-680f, -170f), new Vector2(480f, 880f));
-            // Down the left, clear of the options: the level, and in a run what is being carried and what it does.
-            // Below the counts in the top corner, so the two never print over each other.
-            _carrying = MakeText(panel, "", 24, new Vector2(-680f, -175f), new Vector2(430f, 850f));
-            _carrying.alignment = TextAnchor.UpperLeft;
+            UiKit.Place(carryCard, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(580f, 900f), new Vector2(0f, 0.5f));
+            _carrying = UiKit.Label(carryCard, "Summary", "", 26, UiKit.Cream, TextAnchor.UpperLeft);
+            UiKit.Place(_carrying.rectTransform, new Vector2(0f, 1f), new Vector2(34f, -30f), new Vector2(512f, 190f), new Vector2(0f, 1f));
             _carrying.horizontalOverflow = HorizontalWrapMode.Wrap;
             _carrying.verticalOverflow = VerticalWrapMode.Truncate;
+            _carryHeader = UiKit.Label(carryCard, "Carrying", "CARRYING", 24, UiKit.Dim, TextAnchor.MiddleLeft, true);
+            UiKit.Place(_carryHeader.rectTransform, new Vector2(0f, 1f), new Vector2(34f, -236f), new Vector2(512f, 36f), new Vector2(0f, 1f));
+            _itemGrid = UiKit.Child("Items", carryCard);
+            UiKit.Place(_itemGrid, new Vector2(0f, 1f), new Vector2(34f, -282f), new Vector2(512f, 360f), new Vector2(0f, 1f));
+            _itemDetail = UiKit.Label(carryCard, "Item", "", 26, UiKit.Cream, TextAnchor.UpperLeft);
+            UiKit.Place(_itemDetail.rectTransform, new Vector2(0f, 0f), new Vector2(34f, 30f), new Vector2(512f, 220f), new Vector2(0f, 0f));
+            _itemDetail.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _itemDetail.verticalOverflow = VerticalWrapMode.Truncate;
 
             // The first page: what gets changed mid-run.
             Add("Resume", null, Close);
@@ -139,32 +152,35 @@ namespace Shrunk
             }
 
             var onPage = new int[2];
+            var perPage = new int[2];
+            foreach (var row in _rows) perPage[row.page]++;
             for (int i = 0; i < _rows.Count; i++)
             {
                 Row row = _rows[i];
                 int slot = onPage[row.page]++;
+                float pitch = Mathf.Min(74f, 900f / perPage[row.page]);
                 var go = new GameObject(row.label, typeof(RectTransform), typeof(Image));
                 row.rect = (RectTransform)go.transform;
                 row.rect.SetParent(panel, false);
-                row.rect.anchorMin = row.rect.anchorMax = row.rect.pivot = new Vector2(0.5f, 0.5f);
-                // Fourteen rows and the heading, inside the 1080 the canvas is laid out for.
-                row.rect.anchoredPosition = new Vector2(0f, 370f - slot * 63f);
-                row.rect.sizeDelta = new Vector2(900f, 57f);
+                row.rect.anchorMin = row.rect.anchorMax = new Vector2(1f, 1f);
+                row.rect.pivot = new Vector2(1f, 1f);
+                row.rect.anchoredPosition = new Vector2(0f, -slot * pitch);
+                row.rect.sizeDelta = new Vector2(760f, pitch - 10f);
                 row.background = go.GetComponent<Image>();
                 row.background.sprite = UiKit.Art("pill");
                 row.background.type = Image.Type.Sliced;
                 row.background.pixelsPerUnitMultiplier = 1.1f;
-                row.text = MakeText(row.rect, "", 33, Vector2.zero, new Vector2(860f, 55f));
+                row.text = MakeText(row.rect, "", 31, Vector2.zero, new Vector2(720f, pitch - 10f));
             }
 
             // Pause button, top of the screen just right of the camera label.
             var button = new GameObject("Pause Button", typeof(RectTransform), typeof(Image));
             _pauseButton = (RectTransform)button.transform;
             _pauseButton.SetParent(transform, false);
-            // Top right, just left of where the map sits.
+            // Top right, in the corner; the map sits under it.
             _pauseButton.anchorMin = _pauseButton.anchorMax = new Vector2(1f, 1f);
             _pauseButton.pivot = new Vector2(0.5f, 0.5f);
-            _pauseButton.anchoredPosition = new Vector2(-350f, -76f);
+            _pauseButton.anchoredPosition = new Vector2(-76f, -68f);
             _pauseButton.sizeDelta = new Vector2(84f, 84f);
             var round = button.GetComponent<Image>();
             round.sprite = UiKit.Art("circle");
@@ -233,19 +249,11 @@ namespace Shrunk
 
         // ---------- open, close, use ----------
 
-        Canvas _canvas;
-        int _orderBefore;
-
         public void Open()
         {
-            // Over everything while it is up: the radio, the item strip and any card sit under the menu, not on it.
-            if (_canvas == null) _canvas = GetComponentInParent<Canvas>();
-            if (_canvas != null && !_open)
-            {
-                _orderBefore = _canvas.sortingOrder;
-                _canvas.sortingOrder = 75;
-            }
             _open = true;
+            _picked = null;
+            _shownItems = -1;
             _page = 0;
             _selected = 0;
             _panel.SetActive(true);
@@ -257,7 +265,6 @@ namespace Shrunk
 
         public void Close()
         {
-            if (_canvas != null && _open) _canvas.sortingOrder = _orderBefore;
             _open = false;
             if (_panel != null) _panel.SetActive(false);
             Time.timeScale = 1f;
@@ -287,7 +294,79 @@ namespace Shrunk
             Fade.LoadScene(labScene);
         }
 
-        Text _carrying;
+        Text _carrying, _carryHeader, _itemDetail;
+        RectTransform _itemGrid;
+        readonly List<(RectTransform rect, ItemDefinition item)> _squares = new List<(RectTransform, ItemDefinition)>();
+        int _shownItems = -1;
+        ItemDefinition _picked;
+
+        /// <summary>The level, the bar toward the next, and the run's counts: the top of the pause menu's left card.</summary>
+        public static string RunText()
+        {
+            var lines = new System.Text.StringBuilder(Progress.Summary());
+            if (FloorManager.Instance != null)
+                lines.Append($"\n\nFloor {FloorManager.Instance.FloorNumber}   ·   {RunState.Kills} kills   ·   {RunState.Coins} coins   ·   {RunState.Samples} samples");
+            return lines.ToString();
+        }
+
+        void RefreshItems()
+        {
+            var player = PlayerController.Instance;
+            var items = player != null && FloorManager.Instance != null ? player.Items : null;
+            bool inRun = items != null;
+            _carryHeader.gameObject.SetActive(inRun);
+            _itemGrid.gameObject.SetActive(inRun);
+            _itemDetail.gameObject.SetActive(inRun);
+            if (!inRun) return;
+            if (items.Collected.Count != _shownItems)
+            {
+                _shownItems = items.Collected.Count;
+                foreach (var square in _squares) Destroy(square.rect.gameObject);
+                _squares.Clear();
+                var bossItems = new HashSet<ItemType>(BossEnemy.Trophies.Values);
+                var seen = new List<ItemType>();
+                const int perRow = 7;
+                const float size = 60f, gap = 12f;
+                foreach (var item in items.Collected)
+                {
+                    if (seen.Contains(item.type) || seen.Count >= perRow * 5) continue;
+                    seen.Add(item.type);
+                    int i = _squares.Count;
+                    var rect = UiKit.Child(item.displayName, _itemGrid);
+                    UiKit.Place(rect, new Vector2(0f, 1f), new Vector2((i % perRow) * (size + gap), -(i / perRow) * (size + gap)), new Vector2(size, size), new Vector2(0f, 1f));
+                    var back = rect.gameObject.AddComponent<Image>();
+                    back.sprite = UiKit.Art("pill");
+                    back.type = Image.Type.Sliced;
+                    back.color = bossItems.Contains(item.type) ? UiKit.Gold : new Color(1f, 1f, 1f, 0.12f);
+                    var dot = UiKit.Image(rect, "circle", Opaque(item.material != null ? item.material.color : Color.white), "Colour");
+                    UiKit.Fill(dot.rectTransform, 10f);
+                    int count = items.Count(item.type);
+                    if (count > 1)
+                    {
+                        var many = UiKit.Label(rect, "Count", "×" + count, 20, UiKit.Cream, TextAnchor.LowerRight, true);
+                        UiKit.Fill(many.rectTransform, 2f);
+                    }
+                    _squares.Add((rect, item));
+                }
+                if (_picked == null && _squares.Count > 0) _picked = _squares[_squares.Count - 1].item;
+            }
+            _carryHeader.text = _squares.Count == 0 ? "CARRYING" : $"CARRYING   ·   {_squares.Count} kinds   ·   tap one to read it";
+            foreach (var square in _squares)
+                square.rect.localScale = Vector3.one * (square.item == _picked ? 1.12f : 1f);
+            if (_picked == null) _itemDetail.text = "Nothing yet. Items are found in rooms, bought in shops and dropped by bosses.";
+            else
+            {
+                int count = items.Count(_picked.type);
+                _itemDetail.text = $"<b>{_picked.displayName}{(count > 1 ? " ×" + count : "")}</b>\n{_picked.description}";
+            }
+        }
+
+        static Color Opaque(Color colour)
+        {
+            colour.a = 1f;
+            return colour;
+        }
+
 
         /// <summary>The words down the left of the pause menu: the level, then each item carried and what it does.</summary>
         public static string CarryingText()
@@ -313,7 +392,8 @@ namespace Shrunk
 
         void Refresh()
         {
-            if (_carrying != null) _carrying.text = CarryingText();
+            if (_carrying != null) _carrying.text = RunText();
+            if (_itemGrid != null) RefreshItems();
             for (int i = 0; i < _rows.Count; i++)
             {
                 Row row = _rows[i];
@@ -402,6 +482,13 @@ namespace Shrunk
 
             if (press.HasValue)
             {
+                foreach (var square in _squares)
+                {
+                    if (square.rect == null || !RectTransformUtility.RectangleContainsScreenPoint(square.rect, press.Value, null)) continue;
+                    _picked = square.item;
+                    Refresh();
+                    return;
+                }
                 for (int i = 0; i < _rows.Count; i++)
                 {
                     if (_rows[i].page != _page) continue;

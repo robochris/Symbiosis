@@ -701,24 +701,40 @@ namespace Shrunk.Tests
             var stick = (RectTransform)hud.transform.Find("Move Stick");
             var dodge = (RectTransform)hud.transform.Find("Dodge Button");
             var prompt = (RectTransform)hud.transform.Find("Prompt");
-            Vector2 stickWas = stick.anchoredPosition, dodgeWas = dodge.anchoredPosition, promptWas = prompt.anchoredPosition;
+            Vector3 stickWas = stick.position, dodgeWas = dodge.position, promptWas = prompt.position;
+            var hearts = (RectTransform)hud.transform.Find("Health 1");
+            var card = (RectTransform)hud.transform.Find("Status");
+            float heartInCard = hearts.position.x - card.position.x;
 
             // A notch of 120 pixels on the left, a rounded corner of 40 on the right.
             try
             {
                 SafeArea.Override = new Rect(120f, 0f, Screen.width - 160f, Screen.height);
                 SafeArea.FitNow();
-                float scale = canvas.scaleFactor;
-                Assert.AreEqual(stickWas.x + 120f / scale, stick.anchoredPosition.x, 0.5f, "the move stick is under the notch");
-                Assert.AreEqual(dodgeWas.x - 40f / scale, dodge.anchoredPosition.x, 0.5f, "the dodge button is under the corner");
-                Assert.AreEqual(promptWas, prompt.anchoredPosition, "a centred line moved");
+                Assert.AreEqual(stickWas.x + 120f, stick.position.x, 0.5f, "the move stick is under the notch");
+                Assert.AreEqual(dodgeWas.x - 40f, dodge.position.x, 0.5f, "the dodge button is under the corner");
+                Assert.AreEqual(promptWas.y, prompt.position.y, 0.5f, "the line at the top moved up or down");
+
+                // Laid out again by code after the fit (the HUD does, as it starts): it stays inside the safe part.
+                var resources = hud.GetComponent<Hud>().resourcesText.rectTransform;
+                float before = resources.position.x;
+                UiKit.Place(resources, new Vector2(0f, 1f), resources.anchoredPosition, resources.sizeDelta, resources.pivot);
+                SafeArea.FitNow();
+                Assert.AreEqual(before, resources.position.x, 0.5f, "laying the counts out again put them under the notch");
+                Assert.AreEqual(heartInCard, hearts.position.x - card.position.x, 0.5f, "the hearts slid off their card");
+
+                // A copy of a fitted thing (an extra heart) is not pushed in twice.
+                var extra = Object.Instantiate(hearts.gameObject, hearts.parent).GetComponent<RectTransform>();
+                SafeArea.FitNow();
+                Assert.AreEqual(hearts.position.x, extra.position.x, 0.5f, "a copied heart was pushed in twice");
+                Object.Destroy(extra.gameObject);
             }
             finally
             {
                 SafeArea.Override = null;
                 SafeArea.FitNow();
             }
-            Assert.AreEqual(stickWas, stick.anchoredPosition, "the stick did not go back");
+            Assert.AreEqual(stickWas.x, stick.position.x, 0.5f, "the stick did not go back");
         }
     }
 }
