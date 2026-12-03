@@ -53,7 +53,7 @@ namespace Shrunk
             base.OnDisable();
         }
 
-        void OnHurt(int amount, Vector3 direction)
+        void OnHurt(float amount, Vector3 direction)
         {
             if (Health.IsDead || Time.time < _nextDash || Random.value > dashChance) return;
             // A side-step, across the line of the shot.

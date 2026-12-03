@@ -50,7 +50,7 @@ namespace Shrunk.Tests
             return enemy;
         }
 
-        static int Lost(Enemy enemy) => enemy.Health.maxHealth - enemy.Health.Current;
+        static float Lost(Enemy enemy) => enemy.Health.maxHealth - enemy.Health.Exact;
 
         // Fires exactly one shot straight ahead, then lets it fly.
         IEnumerator FireOnce()
@@ -405,7 +405,7 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
-        public IEnumerator Only_hits_bigger_than_one_show_a_number()
+        public IEnumerator Only_big_hits_show_a_number()
         {
             var numbers = DamageNumbers.Instance;
             Assert.IsNotNull(numbers, "the scene has no damage numbers");
@@ -417,17 +417,17 @@ namespace Shrunk.Tests
             yield return FireOnce();
             Assert.AreEqual(0, numbers.Shown, "a number for an ordinary hit");
 
-            // A marble shot does 2: a number, and it is on screen.
+            // A marble shot does 1.8: a number, and it is on screen.
             Give(ItemType.LostMarble);
             _player.Input.overrideFrame = new InputFrame { aim = Vector3.forward, fire = true };
             yield return null;
             _player.Input.overrideFrame = new InputFrame();
             yield return new WaitForSeconds(0.5f);
             Assert.AreEqual(1, numbers.Shown);
-            Assert.AreEqual(2, numbers.LastAmount);
+            Assert.AreEqual(1.8f, numbers.LastAmount, 0.001f);
             var shown = numbers.GetComponentInChildren<TextMesh>();
             Assert.IsNotNull(shown);
-            Assert.AreEqual("2", shown.text);
+            Assert.AreEqual("1.8", shown.text);
 
             // It goes away again, and the setting turns them off.
             yield return new WaitForSeconds(numbers.lifetime + 0.2f);
@@ -439,6 +439,31 @@ namespace Shrunk.Tests
             dummy.Health.TakeDamage(9, Vector3.forward);
             Assert.AreEqual(2, numbers.Shown);
             Assert.AreEqual(9, numbers.LastAmount);
+        }
+
+        [UnityTest]
+        public IEnumerator The_clockwork_beetle_shows_health_bars_and_every_hit()
+        {
+            var numbers = DamageNumbers.Instance;
+            Enemy dummy = Dummy(new Vector3(0f, 0f, 6f), "SoldierAnt");
+            dummy.Health.SetMaxHealth(60, true);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, EnemyBars.Shown, "bars without the beetle");
+            dummy.Health.TakeDamage(1.3f, Vector3.forward);
+            Assert.AreEqual(0, numbers.Shown, "a small hit showed a number without the beetle");
+
+            Give(ItemType.ClockworkBeetle);
+            yield return null;
+            yield return null;
+            Assert.GreaterOrEqual(EnemyBars.Shown, 1, "no bar over the enemy");
+            dummy.Health.TakeDamage(1.25f, Vector3.forward);
+            Assert.AreEqual(1, numbers.Shown, "the beetle did not count a small hit");
+            Assert.AreEqual(1.25f, numbers.LastAmount, 0.001f);
+            Assert.AreEqual("1.3", DamageNumbers.Format(1.25f + 0.0001f));
+            Assert.AreEqual("2", DamageNumbers.Format(2f));
+            Assert.AreEqual(60f - 1.3f - 1.25f, dummy.Health.Exact, 0.001f, "the hits did not add up");
+            Assert.AreEqual(58, dummy.Health.Current, "the whole number is not rounded up");
         }
 
         [UnityTest]
@@ -581,7 +606,7 @@ namespace Shrunk.Tests
             _player.Input.overrideFrame = new InputFrame();
             Assert.AreEqual(2, _player.weapon.ShotsFired);
             yield return new WaitForSeconds(0.9f);
-            Assert.AreEqual(3, Lost(dummy), "a marble shot should do 2");
+            Assert.AreEqual(1f + 1f + PlayerItems.MarbleDamage, Lost(dummy), 0.01f, "a marble shot should do 1.8");
 
             Give(ItemType.Sprinkles, 2);
             Assert.Less(_items.Stats.fireIntervalMultiplier, 1f, "two lots of sprinkles should more than make up for one marble");
@@ -700,7 +725,7 @@ namespace Shrunk.Tests
 
             // Paper Hat: one more damage, one less health, and never the last point of it.
             _items.Add(library.Get(ItemType.PaperHat));
-            Assert.AreEqual(plain.damageBonus + 1, _items.Stats.damageBonus);
+            Assert.AreEqual(plain.damageBonus + PlayerItems.HatDamage, _items.Stats.damageBonus, 0.001f);
             Assert.AreEqual(health - 1, _player.Health.maxHealth);
             for (int i = 0; i < 6; i++) _items.Add(library.Get(ItemType.PaperHat));
             Assert.AreEqual(1, _player.Health.maxHealth, "the hat took the last point of health");
@@ -925,7 +950,7 @@ namespace Shrunk.Tests
         public IEnumerator Every_item_has_a_name_a_description_and_a_look()
         {
             var library = GameAssets.Instance.items;
-            Assert.AreEqual(51, library.items.Length);
+            Assert.AreEqual(52, library.items.Length);
             foreach (var item in library.items)
             {
                 Assert.IsNotEmpty(item.displayName);
@@ -935,7 +960,7 @@ namespace Shrunk.Tests
                 _items.Add(item); // must not throw
             }
             yield return null;
-            Assert.AreEqual(51, _items.Collected.Count);
+            Assert.AreEqual(52, _items.Collected.Count);
         }
 
         // ---------- hero power ----------

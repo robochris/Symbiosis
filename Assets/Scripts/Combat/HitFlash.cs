@@ -64,7 +64,7 @@ namespace Shrunk
             if (!_flashing) ApplyResting();
         }
 
-        void OnDamaged(int amount, Vector3 direction)
+        void OnDamaged(float amount, Vector3 direction)
         {
             _block.SetColor(BaseColor, color);
             foreach (var r in _renderers) r.SetPropertyBlock(_block);

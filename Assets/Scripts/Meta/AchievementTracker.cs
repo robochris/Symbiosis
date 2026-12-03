@@ -60,7 +60,7 @@ namespace Shrunk
             foreach (var board in FindObjectsByType<TrophyBoard>(FindObjectsSortMode.None)) board.Refresh();
         }
 
-        void OnHit(int amount, Vector3 direction)
+        void OnHit(float amount, Vector3 direction)
         {
             if (amount > 0) _hitsThisFloor++;
         }

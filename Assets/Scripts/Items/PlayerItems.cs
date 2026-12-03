@@ -12,7 +12,7 @@ namespace Shrunk
         public int dodgeCharges;
         /// <summary>Dodge is a hover that passes over ground hazards.</summary>
         public bool hoverDodge;
-        public int damageMultiplier;
+        public float damageMultiplier;
         public float fireIntervalMultiplier;
         public int pierce;
         public int split;
@@ -20,8 +20,8 @@ namespace Shrunk
         public int burn;
         public float critChance;
         public float aimAssistBonusAngle;
-        /// <summary>Added to every shot's damage before anything multiplies it.</summary>
-        public int damageBonus;
+        /// <summary>Added to every shot's damage before anything multiplies it. A shot does 1 to start with, so 0.5 is half again.</summary>
+        public float damageBonus;
         /// <summary>Above 0: every this-many-th shot is charged (double damage, pierces two more).</summary>
         public int chargedEvery;
         /// <summary>Above 0: a dodge leaves a burning patch behind, bigger with more.</summary>
@@ -49,7 +49,7 @@ namespace Shrunk
         public static PlayerStats Default => new PlayerStats
         {
             moveSpeedMultiplier = 1f, dodgeCooldownMultiplier = 1f, dodgeCharges = 1,
-            damageMultiplier = 1, fireIntervalMultiplier = 1f,
+            damageMultiplier = 1f, fireIntervalMultiplier = 1f,
             magnetMultiplier = 1f, powerFillMultiplier = 1f, crumbMultiplier = 1f
         };
     }
@@ -147,7 +147,7 @@ namespace Shrunk
         /// <summary>The Glass Heart has been broken by a hit, for the rest of the run.</summary>
         public bool GlassBroken { get; private set; }
 
-        void BreakGlass(int amount, Vector3 direction)
+        void BreakGlass(float amount, Vector3 direction)
         {
             if (amount <= 0 || GlassBroken || Count(ItemType.GlassHeart) == 0) return;
             GlassBroken = true;
@@ -157,6 +157,8 @@ namespace Shrunk
             if (hud != null) hud.Toast("The Glass Heart breaks. It was lovely while it lasted.", 3f);
             Changed?.Invoke();
         }
+
+        public const float MarbleDamage = 0.8f, HatDamage = 0.5f, NoticeDamage = 0.6f, GlassHeartDamage = 1.5f;
 
         public PlayerStats Stats
         {
@@ -177,10 +179,11 @@ namespace Shrunk
                     dodgeCooldownMultiplier = Mathf.Pow(0.75f, legs) * Mathf.Pow(0.9f, jelly) * Mathf.Pow(0.85f, dose) * Mathf.Pow(1.3f, coffee),
                     dodgeCharges = 1 + (legs > 0 && wings > 0 ? 1 : 0) + Count(ItemType.SpringHeel),
                     hoverDodge = wings > 0,
-                    damageMultiplier = overcharged ? 2 : 1,
+                    damageMultiplier = overcharged ? 2f : 1f,
                     // A marble is heavy: harder hits, further apart. Sprinkles are the opposite.
                     fireIntervalMultiplier = Mathf.Pow(0.9f, jelly) * Mathf.Pow(1.35f, marble) * Mathf.Pow(0.85f, sprinkles) * Mathf.Pow(0.85f, coffee) * Mathf.Pow(0.75f, clippings) * Mathf.Pow(0.8f, Count(ItemType.PlugChain)) * (overcharged ? 0.67f : 1f),
-                    damageBonus = marble + hat + notice + (rule == RunRules.Rule.GlassCannon ? 1 : 0),
+                    // Shares of a shot: a marble is 80% more, a hat half again, the notice 60%.
+                    damageBonus = MarbleDamage * marble + HatDamage * hat + NoticeDamage * notice + (rule == RunRules.Rule.GlassCannon ? 0.5f : 0f),
                     coinBonus = Count(ItemType.PiggyBank) + Count(ItemType.DustBag) + (rule == RunRules.Rule.GoldRush ? 1 : 0),
                     // The sock: every fifth shot, then every fourth, never more often than every second.
                     chargedEvery = sock > 0 ? Mathf.Max(2, 6 - sock) : 0,
@@ -219,7 +222,7 @@ namespace Shrunk
                 }
 
                 // Glass Heart, until it breaks. Odd Sock: one is a little luck, a pair a lot. Adrenaline, at the last point.
-                if (Count(ItemType.GlassHeart) > 0 && !GlassBroken) stats.damageBonus += 2;
+                if (Count(ItemType.GlassHeart) > 0 && !GlassBroken) stats.damageBonus += GlassHeartDamage;
                 stats.critChance += 0.05f * Count(ItemType.GooglyEyes);
                 int socks = Count(ItemType.OddSock);
                 stats.critChance += socks >= 2 ? 0.25f : 0.06f * socks;
@@ -231,7 +234,7 @@ namespace Shrunk
 
                 // Synergies: pairs that are more together.
                 if (Synergies.Has("Packed Lunch Money", this)) stats.coinBonus += 1;
-                if (Synergies.Has("Steam", this)) stats.damageBonus += 1;
+                if (Synergies.Has("Steam", this)) stats.damageBonus += 0.5f;
                 if (Synergies.Has("Elastic", this)) stats.bounce += 1;
                 if (Synergies.Has("Eagle Eye", this)) stats.critChance += 0.1f;
                 if (Synergies.Has("Pogo", this)) stats.dodgeReachMultiplier += 0.4f;

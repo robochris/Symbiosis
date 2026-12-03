@@ -358,7 +358,7 @@ namespace Shrunk
             }
         }
 
-        void OnDamaged(int amount, Vector3 direction)
+        void OnDamaged(float amount, Vector3 direction)
         {
             // Sugar rush: once it is down to half health, it speeds right up for the rest of its life.
             if (!_rushing && !_health.IsDead && Has(MutationType.SugarRush) && _health.Current <= _health.maxHealth / 2)

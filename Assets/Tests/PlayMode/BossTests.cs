@@ -335,7 +335,7 @@ namespace Shrunk.Tests
             _player.Health.ClearInvulnerability();
             _player.Health.SetMaxHealth(999, true);
             int hits = 0;
-            System.Action<int, Vector3> count = (amount, direction) => hits += amount;
+            System.Action<float, Vector3> count = (amount, direction) => hits += Mathf.RoundToInt(amount);
             _player.Health.Damaged += count;
 
             float started = Time.time;
@@ -401,7 +401,7 @@ namespace Shrunk.Tests
                 var queen = SpawnBoss<AntQueen>(_biome.boss, new Vector3(0f, 0f, 8f));
                 queen.fanLead = lead;
                 int poolHits = 0, otherHits = 0;
-                System.Action<int, Vector3> count = (amount, direction) => { if (direction == Vector3.zero) poolHits++; else otherHits++; };
+                System.Action<float, Vector3> count = (amount, direction) => { if (direction == Vector3.zero) poolHits++; else otherHits++; };
                 _player.Health.Damaged += count;
                 Debug.Log($"[Shrunk] --- fan lead {lead} ---");
                 yield return BotFight(queen, 300f);

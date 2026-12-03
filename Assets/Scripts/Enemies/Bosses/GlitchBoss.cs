@@ -64,7 +64,7 @@ namespace Shrunk
         /// <summary>Which round of splitting this piece is from: 0 is the whole thing.</summary>
         public int Generation { get; private set; }
         /// <summary>What this piece has left of its own share.</summary>
-        public int PieceHealth { get; private set; }
+        public float PieceHealth { get; private set; }
         /// <summary>A copy worn as one of the boss's pieces, not the boss itself.</summary>
         public bool IsPiece => _root != null;
         /// <summary>How many pieces are fighting right now, the boss's own body included.</summary>
@@ -126,7 +126,7 @@ namespace Shrunk
             int step = 1 << splits;
             int share = Mathf.Max(1, Mathf.CeilToInt(Health.maxHealth / (float)(splits + 1) / step)) * step;
             Health.SetMaxHealth(share * (splits + 1), true);
-            _pieceMax = PieceHealth = share;
+            PieceHealth = _pieceMax = share;
         }
 
         protected override void OnDisable()
@@ -142,7 +142,7 @@ namespace Shrunk
         }
 
         // A hit on any body comes off that piece's share, and off the pool the bar shows.
-        void OnPieceHit(int amount, Vector3 direction)
+        void OnPieceHit(float amount, Vector3 direction)
         {
             if (amount <= 0) return;
             GlitchBoss boss = _root != null ? _root : this;
@@ -153,9 +153,9 @@ namespace Shrunk
             if (PieceHealth <= 0) boss.Broken(this);
         }
 
-        int PoolLeft()
+        float PoolLeft()
         {
-            int left = PieceHealth;
+            float left = PieceHealth;
             foreach (var piece in _pieces) if (piece != null) left += piece.PieceHealth;
             // Every round still to come is in the pool too.
             left += FutureShare(this);
@@ -168,7 +168,7 @@ namespace Shrunk
 
         void SyncPool()
         {
-            int left = PoolLeft();
+            float left = PoolLeft();
             if (left > 0) Health.Restore(left);
             else if (!Health.IsDead) Health.Kill();
         }
@@ -189,7 +189,7 @@ namespace Shrunk
                 if (other == null)
                 {
                     // Nowhere to put it: the one half holds both shares.
-                    piece._pieceMax = piece.PieceHealth = each * 2;
+                    piece.PieceHealth = piece._pieceMax = each * 2;
                 }
                 SyncPool();
                 return;
@@ -225,7 +225,7 @@ namespace Shrunk
         void Become(int generation, int share)
         {
             Generation = generation;
-            _pieceMax = PieceHealth = share;
+            PieceHealth = _pieceMax = share;
             transform.localScale = Vector3.one * Mathf.Pow(pieceShrink, generation);
             if (_root != null) SpeedMultiplier = 1f + 0.15f * generation;
             restBetween = _plainRest * (1f + 0.4f * generation);

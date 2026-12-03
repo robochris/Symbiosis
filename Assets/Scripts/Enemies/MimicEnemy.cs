@@ -51,7 +51,7 @@ namespace Shrunk
         }
 
         // Shooting the heap of coins is one way to find out.
-        void OnShot(int amount, Vector3 direction)
+        void OnShot(float amount, Vector3 direction)
         {
             if (Asleep && !Waking) _waking = wakeTime;
         }

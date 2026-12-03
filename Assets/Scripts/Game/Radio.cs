@@ -332,7 +332,7 @@ namespace Shrunk
             else Say(RadioMoment.Item, null, 0f, 0.35f);
         }
 
-        void OnHit(int amount, Vector3 direction)
+        void OnHit(float amount, Vector3 direction)
         {
             if (amount <= 0 || _watched == null) return;
             Health health = _watched.Health;

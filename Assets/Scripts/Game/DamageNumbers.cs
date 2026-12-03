@@ -13,10 +13,10 @@ namespace Shrunk
     {
         public static DamageNumbers Instance { get; private set; }
 
-        [Tooltip("Hits smaller than this show nothing.")]
-        public int smallest = 2;
+        [Tooltip("Hits smaller than this show nothing (unless the player has the Clockwork Beetle).")]
+        public float smallest = 1.5f;
         [Tooltip("Hits this big or bigger are drawn larger and in gold.")]
-        public int big = 4;
+        public float big = 4f;
         public float lifetime = 0.7f;
         public float rise = 1.6f;
         public int most = 24;
@@ -24,7 +24,14 @@ namespace Shrunk
         /// <summary>How many have been shown, for tests.</summary>
         public int Shown { get; private set; }
         /// <summary>The last one shown, for tests.</summary>
-        public int LastAmount { get; private set; }
+        public float LastAmount { get; private set; }
+
+        /// <summary>How a hit reads: a whole number as it is, anything else to one place (1.8).</summary>
+        public static string Format(float amount)
+        {
+            float tenths = Mathf.Round(amount * 10f) / 10f;
+            return Mathf.Approximately(tenths, Mathf.Round(tenths)) ? Mathf.RoundToInt(tenths).ToString() : tenths.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        }
 
         class Number
         {
@@ -52,9 +59,10 @@ namespace Shrunk
         void OnEnable() => Enemy.Hurt += OnHurt;
         void OnDisable() => Enemy.Hurt -= OnHurt;
 
-        void OnHurt(Enemy enemy, int amount)
+        void OnHurt(Enemy enemy, float amount)
         {
-            if (amount < smallest || !GameSettings.DamageNumbers) return;
+            if (!GameSettings.DamageNumbers) return;
+            if (amount < smallest && !EnemyBars.Watching) return;
             Shown++;
             LastAmount = amount;
             if (_live.Count >= most) Retire(0);
@@ -65,8 +73,8 @@ namespace Shrunk
             // Over the enemy's head, a little to one side so two in a row do not sit on top of each other.
             float height = enemy.Mutations != null ? enemy.Mutations.badgeHeight : 2.4f;
             number.from = enemy.transform.position + new Vector3(Random.Range(-0.5f, 0.5f), height * 0.8f, Random.Range(-0.3f, 0.3f));
-            number.mesh.text = amount.ToString();
-            number.mesh.characterSize = number.big ? 0.11f : 0.075f;
+            number.mesh.text = Format(amount);
+            number.mesh.characterSize = number.big ? 0.11f : amount < smallest ? 0.06f : 0.075f;
             number.mesh.gameObject.SetActive(true);
             _live.Add(number);
         }

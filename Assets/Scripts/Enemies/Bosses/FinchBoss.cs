@@ -117,7 +117,7 @@ namespace Shrunk
         }
 
         // A hit while they are free to move: step out of the line of fire, like the player would.
-        void OnHurt(int amount, Vector3 direction)
+        void OnHurt(float amount, Vector3 direction)
         {
             if (Current != State.Circle || Time.time < _nextDash || Health.IsDead || frozen) return;
             direction.y = 0f;

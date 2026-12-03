@@ -117,7 +117,7 @@ namespace Shrunk
 
         int Weak(Vector3 direction) => Current == State.Empty ? weakMultiplier : 1;
 
-        void OnHurt(int amount, Vector3 direction)
+        void OnHurt(float amount, Vector3 direction)
         {
             if (Current != State.Dock || amount <= 0) return;
             _dockHurt += amount;

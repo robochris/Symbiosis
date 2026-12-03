@@ -115,7 +115,7 @@ namespace Shrunk
             Loot.Drop(enemy);
         }
 
-        void OnPlayerDamaged(int amount, Vector3 direction)
+        void OnPlayerDamaged(float amount, Vector3 direction)
         {
             if (CameraFollow.Instance != null) CameraFollow.Instance.Shake(hitShake);
             var player = PlayerController.Instance;

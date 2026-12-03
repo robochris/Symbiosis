@@ -217,6 +217,7 @@ namespace Shrunk.EditorTools
             biome.wallMaterial = bank;
             biome.doorMaterial = rainbowYellow;
             biome.wallHeight = 5f;
+            biome.openAirWalls = 1.2f;
             // Above everything: the sky, a hard bright sun, and a long way to see.
             biome.ceiling = false;
             biome.ceilingMaterial = null;

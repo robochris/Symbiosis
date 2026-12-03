@@ -214,6 +214,7 @@ namespace Shrunk.EditorTools
             biome.wallMaterial = bark;
             biome.doorMaterial = autumn;
             biome.wallHeight = 7f;
+            biome.openAirWalls = 2.2f;
             // Out under the sky, for once: a low sun through the leaves, and a green haze in the distance.
             biome.ceiling = false;
             biome.ceilingMaterial = null;

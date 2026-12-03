@@ -276,7 +276,7 @@ namespace Shrunk.Tests
             _player.Teleport(OnNavMesh(_floors.ArenaCentre + new Vector3(0f, 0f, -10f)) + Vector3.up * 0.05f);
 
             int hits = 0, pools = 0;
-            System.Action<int, Vector3> count = (amount, direction) => { hits += amount; if (direction == Vector3.zero) pools += amount; };
+            System.Action<float, Vector3> count = (amount, direction) => { hits += Mathf.RoundToInt(amount); if (direction == Vector3.zero) pools += Mathf.RoundToInt(amount); };
             _player.Health.Damaged += count;
             float started = Time.time;
             for (float t = 0f; t < 3f && !_floors.IsLocked; t += Time.deltaTime) yield return null;
@@ -323,7 +323,7 @@ namespace Shrunk.Tests
         {
             Assert.IsTrue(_floors.SetBiome(biome));
             int hits = 0, rooms = 0, pools = 0;
-            System.Action<int, Vector3> count = (amount, direction) => { hits += amount; if (direction == Vector3.zero) pools += amount; };
+            System.Action<float, Vector3> count = (amount, direction) => { hits += Mathf.RoundToInt(amount); if (direction == Vector3.zero) pools += Mathf.RoundToInt(amount); };
             _player.Health.Damaged += count;
             float started = Time.time;
             // Coins as the game hands them out, not as the tests pin them.

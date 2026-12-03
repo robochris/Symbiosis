@@ -9,7 +9,7 @@ namespace Shrunk
     /// </summary>
     public class Shot
     {
-        public int damage = 1;
+        public float damage = 1f;
         /// <summary>How many more enemies it can pass through.</summary>
         public int pierce;
         /// <summary>Stacks of split: on hitting an enemy it throws off 3 smaller shots (5 with two stacks, and so on).</summary>
@@ -230,7 +230,7 @@ namespace Shrunk
                     float angle = made == 1 ? 0f : -spread * 0.5f + spread * i / (made - 1);
                     Vector3 direction = Quaternion.Euler(0f, angle, 0f) * _direction;
                     var child = _shot.Child();
-                    child.damage = Mathf.CeilToInt(child.damage * scale);
+                    child.damage *= scale;
                     _pool.Get().Launch(transform.position, direction, _speed, child, 9f, _team, _pool, health);
                 }
             }

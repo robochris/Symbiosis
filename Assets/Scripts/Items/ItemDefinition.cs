@@ -83,7 +83,9 @@ namespace Shrunk
         /// <summary>A little luck (crits); a pair is a lot more than two of them.</summary>
         OddSock,
         /// <summary>At the last point of health: faster shots and feet.</summary>
-        AdrenalineGland
+        AdrenalineGland,
+        /// <summary>A wind-up beetle on your shoulder: every enemy's health over its head, and every hit's damage.</summary>
+        ClockworkBeetle
     }
 
     /// <summary>Where an item shows on the character. Two items in one slot: the newer one shows.</summary>

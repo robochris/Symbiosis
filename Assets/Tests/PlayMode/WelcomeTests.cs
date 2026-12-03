@@ -653,9 +653,9 @@ namespace Shrunk.Tests
             Assert.AreEqual(bounce + 2, items.Stats.bounce, "Elastic gave no extra bounce");
             Assert.Contains("Elastic", SaveSystem.Data.meta.synergiesFound);
 
-            int damage = items.Stats.damageBonus;
+            float damage = items.Stats.damageBonus;
             items.Add(library.Get(ItemType.GlassHeart));
-            Assert.AreEqual(damage + 2, items.Stats.damageBonus);
+            Assert.AreEqual(damage + PlayerItems.GlassHeartDamage, items.Stats.damageBonus, 0.001f);
             player.Health.ClearInvulnerability();
             player.Health.SetMaxHealth(5, true);
             player.Health.TakeDamage(1, Vector3.forward);

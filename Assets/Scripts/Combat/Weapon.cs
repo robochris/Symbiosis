@@ -17,7 +17,8 @@ namespace Shrunk
         public int pellets = 1;
         public float spread;
         public float intervalMultiplier = 1f, rangeMultiplier = 1f, speedMultiplier = 1f;
-        public int damageMultiplier = 1, pierce;
+        public float damageMultiplier = 1f;
+        public int pierce;
         /// <summary>How its shots look: scale, and stretch along the way they are going.</summary>
         public float shotSize = 1f, shotLength = 1f;
         /// <summary>Shots per pull, one after another down the same line, this far apart in seconds.</summary>
@@ -87,7 +88,7 @@ namespace Shrunk
         [Header("Shot")]
         public float fireInterval = 0.18f;
         public float bulletSpeed = 22f;
-        public int damage = 1;
+        public float damage = 1f;
         public float range = 13f;
 
         [Header("Aim assist")]
@@ -196,7 +197,7 @@ namespace Shrunk
                     returns = stats.returns + info.returns,
                     lightning = _lightningNext && i == 0
                 };
-                if (fold > 1f) shot.damage = Mathf.CeilToInt(shot.damage * fold);
+                shot.damage *= fold;
                 float turn = (i - (pellets - 1) * 0.5f) * spread;
                 _pool.Get().Launch(origin, Quaternion.Euler(0f, turn, 0f) * direction, bulletSpeed * info.speedMultiplier, shot, Reach, Team.Player, _pool);
             }

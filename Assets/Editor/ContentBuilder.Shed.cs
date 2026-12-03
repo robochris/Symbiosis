@@ -178,23 +178,25 @@ namespace Shrunk.EditorTools
                 AssetDatabase.CreateAsset(biome, ShedPath);
             }
 
-            biome.displayName = "The Garden Shed";
+            // Out of doors: the garden round the shed. Lawn underfoot, knee-high hedges, sky overhead.
+            biome.displayName = "The Garden";
             biome.id = "shed";
             biome.mutationTheme = "shells, speed, things with blades";
             biome.isBottom = false;
-            biome.floorMaterial = concrete;
-            biome.wallMaterial = planks;
+            biome.floorMaterial = ArenaSceneBuilder.Lit("LawnGrass", new Color(0.36f, 0.62f, 0.24f), 0.1f);
+            biome.wallMaterial = ArenaSceneBuilder.Lit("ForestLeaf", new Color(0.36f, 0.6f, 0.2f), 0.25f);
             biome.doorMaterial = terracotta;
             biome.wallHeight = 5f;
-            biome.ceiling = true;
+            biome.openAirWalls = 1.4f;
+            biome.ceiling = false;
             biome.ceilingMaterial = planks;
-            biome.skyColor = new Color(0.12f, 0.1f, 0.08f);
-            biome.ambientColor = new Color(0.55f, 0.52f, 0.46f);
-            biome.sunIntensity = 0.75f;
+            biome.skyColor = new Color(0.58f, 0.78f, 0.95f);
+            biome.ambientColor = new Color(0.6f, 0.66f, 0.55f);
+            biome.sunIntensity = 1.15f;
             biome.fog = true;
-            biome.fogColor = new Color(0.18f, 0.15f, 0.12f);
-            biome.fogStart = 20f;
-            biome.fogEnd = 70f;
+            biome.fogColor = new Color(0.62f, 0.76f, 0.86f);
+            biome.fogStart = 30f;
+            biome.fogEnd = 110f;
             biome.roomCastsShadows = false;
 
             biome.coverMaterial = terracotta;          // stacked pots

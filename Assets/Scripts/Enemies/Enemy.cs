@@ -19,7 +19,7 @@ namespace Shrunk
         /// <summary>Raised whenever an enemy is switched on: spawned, or taken out of a pool.</summary>
         public static event Action<Enemy> Appeared;
         /// <summary>An enemy has lost health: (which one, how much).</summary>
-        public static event Action<Enemy, int> Hurt;
+        public static event Action<Enemy, float> Hurt;
         /// <summary>An enemy is calling for help: spawn this many of the biome's swarm enemy next to it.</summary>
         public static event Action<Enemy, int> SummonRequested;
         /// <summary>
@@ -446,7 +446,7 @@ namespace Shrunk
             Fx.Burst(transform.position + Vector3.up, new Color(1f, 0.9f, 0.4f), 20, 4f, 0.12f, 0.6f);
         }
 
-        void OnDamaged(int amount, Vector3 direction)
+        void OnDamaged(float amount, Vector3 direction)
         {
             bool wasAsleep = Asleep;
             if (Asleep) WakeUp();

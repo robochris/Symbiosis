@@ -580,7 +580,7 @@ namespace Shrunk
             }
         }
 
-        void OnPlayerHit(int amount, Vector3 direction)
+        void OnPlayerHit(float amount, Vector3 direction)
         {
             if (amount > 0) _hits++;
         }

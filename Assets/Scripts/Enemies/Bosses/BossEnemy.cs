@@ -50,7 +50,7 @@ namespace Shrunk
             TargetVelocity = Vector3.Lerp(TargetVelocity, velocity, 0.15f);
             _lastPlayerAt = at;
         }
-        public float Health01 => Health.maxHealth > 0 ? (float)Health.Current / Health.maxHealth : 0f;
+        public float Health01 => Health.maxHealth > 0 ? Health.Exact / Health.maxHealth : 0f;
 
         /// <summary>
         /// How much faster than the Ant Queen this boss plays: one with more health was meant as a later, harder fight,

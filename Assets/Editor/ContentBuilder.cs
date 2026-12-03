@@ -452,7 +452,7 @@ namespace Shrunk.EditorTools
             look = new GameObject("LostMarble");
             var marbleMat = ArenaSceneBuilder.Lit("MarbleBlue", new Color(0.15f, 0.45f, 0.9f), 0.97f);
             Decor(PrimitiveType.Sphere, "Marble", look.transform, new Vector3(-0.5f, -0.05f, 0.25f), Vector3.one * 0.3f, marbleMat);
-            items.Add(Item(ItemType.LostMarble, "Lost Marble", "Shots hit twice as hard, and come a third slower.", ItemSlot.Hands, false, 25, new Color(0.15f, 0.45f, 0.9f), look));
+            items.Add(Item(ItemType.LostMarble, "Lost Marble", "Shots hit 80% harder, and come a third slower.", ItemSlot.Hands, false, 25, new Color(0.15f, 0.45f, 0.9f), look));
 
             // Sprinkles: scattered over the shoulders.
             look = new GameObject("Sprinkles");
@@ -512,7 +512,7 @@ namespace Shrunk.EditorTools
             var hatPaper = ArenaSceneBuilder.Lit("ItemPaperHat", new Color(0.95f, 0.93f, 0.85f), 0.05f);
             Decor(PrimitiveType.Cube, "Crown", look.transform, new Vector3(0f, 1.12f, 0f), new Vector3(0.5f, 0.3f, 0.06f), hatPaper).transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
             Decor(PrimitiveType.Cube, "Brim", look.transform, new Vector3(0f, 0.98f, 0f), new Vector3(0.7f, 0.06f, 0.3f), hatPaper).transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
-            items.Add(Item(ItemType.PaperHat, "Paper Hat", "Shots hit harder. Costs a point of health, for good.", ItemSlot.Head, false, 15, new Color(0.95f, 0.93f, 0.85f), look));
+            items.Add(Item(ItemType.PaperHat, "Paper Hat", "Shots hit half again as hard. Costs a point of health, for good.", ItemSlot.Head, false, 15, new Color(0.95f, 0.93f, 0.85f), look));
 
             // Piggy Bank: on the back, slot upward.
             look = new GameObject("PiggyBank");
@@ -612,7 +612,7 @@ namespace Shrunk.EditorTools
 
             look = new GameObject("OverdueNotice");
             Decor(PrimitiveType.Cube, "Slip", look.transform, new Vector3(0f, 0.75f, 0.33f), new Vector3(0.35f, 0.45f, 0.02f), ArenaSceneBuilder.Lit("NoticePink", new Color(1f, 0.6f, 0.65f), 0.1f));
-            items.Add(Item(ItemType.OverdueNotice, "Overdue Notice", "Boss item. One more damage, and the hero power fills faster.", ItemSlot.Body, true, 60, new Color(1f, 0.6f, 0.65f), look));
+            items.Add(Item(ItemType.OverdueNotice, "Overdue Notice", "Boss item. Shots hit 60% harder, and the hero power fills faster.", ItemSlot.Body, true, 60, new Color(1f, 0.6f, 0.65f), look));
 
             look = new GameObject("Fishbowl");
             Decor(PrimitiveType.Sphere, "Bowl", look.transform, new Vector3(0f, 0.55f, 0f), Vector3.one * 1.25f, ArenaSceneBuilder.Lit("BowlGlass", new Color(0.7f, 0.9f, 1f), 0.95f));
@@ -642,7 +642,7 @@ namespace Shrunk.EditorTools
             // ----- a few odd ones -----
             look = new GameObject("GlassHeart");
             Decor(PrimitiveType.Sphere, "Heart", look.transform, new Vector3(0f, 0.75f, 0.33f), new Vector3(0.25f, 0.22f, 0.1f), ArenaSceneBuilder.Lit("Glass", new Color(0.8f, 0.95f, 1f), 0.97f));
-            items.Add(Item(ItemType.GlassHeart, "Glass Heart", "Two more damage. The first hit you take breaks it, for the run.", ItemSlot.Body, false, 18, new Color(0.8f, 0.95f, 1f), look));
+            items.Add(Item(ItemType.GlassHeart, "Glass Heart", "Shots hit two and a half times as hard. The first hit you take breaks it, for the run.", ItemSlot.Body, false, 18, new Color(0.8f, 0.95f, 1f), look));
 
             look = new GameObject("GooglyEyes");
             Decor(PrimitiveType.Sphere, "Eye L", look.transform, new Vector3(-0.13f, 1.12f, 0.32f), new Vector3(0.18f, 0.18f, 0.06f), ArenaSceneBuilder.Lit("GooglyWhite", Color.white, 0.6f));
@@ -656,6 +656,14 @@ namespace Shrunk.EditorTools
             look = new GameObject("AdrenalineGland");
             Decor(PrimitiveType.Sphere, "Gland", look.transform, new Vector3(0f, 0.7f, -0.4f), Vector3.one * 0.25f, ArenaSceneBuilder.Unlit("Adrenaline", new Color(1f, 0.35f, 0.2f)));
             items.Add(Item(ItemType.AdrenalineGland, "Adrenaline Gland", "At your last point of health: much faster shots, and faster feet.", ItemSlot.Back, false, 14, new Color(1f, 0.35f, 0.2f), look));
+
+            look = new GameObject("ClockworkBeetle");
+            var tin = ArenaSceneBuilder.Lit("BeetleTin", new Color(0.72f, 0.55f, 0.3f), 0.9f);
+            Decor(PrimitiveType.Sphere, "Shell", look.transform, new Vector3(0.32f, 1.02f, -0.05f), new Vector3(0.24f, 0.13f, 0.3f), tin);
+            Decor(PrimitiveType.Sphere, "Head", look.transform, new Vector3(0.32f, 1.03f, 0.13f), new Vector3(0.12f, 0.1f, 0.1f), ArenaSceneBuilder.Lit("BeetleDark", new Color(0.15f, 0.13f, 0.12f), 0.6f));
+            Decor(PrimitiveType.Sphere, "Lens", look.transform, new Vector3(0.32f, 1.05f, 0.18f), Vector3.one * 0.05f, ArenaSceneBuilder.Unlit("BeetleLens", new Color(0.3f, 1f, 0.45f)));
+            Decor(PrimitiveType.Cylinder, "Key", look.transform, new Vector3(0.32f, 1.12f, -0.2f), new Vector3(0.03f, 0.06f, 0.03f), tin).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            items.Add(Item(ItemType.ClockworkBeetle, "Clockwork Beetle", "Shows every enemy's health, and how hard each hit lands.", ItemSlot.Back, false, 16, new Color(0.72f, 0.55f, 0.3f), look));
 
             const string libraryPath = "Assets/Data/Items/ItemLibrary.asset";
             var library = AssetDatabase.LoadAssetAtPath<ItemLibrary>(libraryPath);
@@ -781,6 +789,7 @@ namespace Shrunk.EditorTools
                 case ItemType.GooglyEyes: return "They are not real eyes. Nobody has told the enemies.";
                 case ItemType.OddSock: return "Somewhere, in some universe, the other one is looking for it.";
                 case ItemType.AdrenalineGland: return "Squeezes when you are nearly done for. Squeezes hard.";
+                case ItemType.ClockworkBeetle: return "Wind it up and it keeps count. It is never wrong, and it never lets you forget it.";
                 default: return "";
             }
         }
