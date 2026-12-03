@@ -9,6 +9,11 @@ namespace Shrunk
     /// going, near the player; when the mark lands, it is there. Scan: rows of marks sweep across the floor toward
     /// the player, one row after another, each row with a gap in it; stand in the gap. At two thirds and one third it
     /// speeds up and sends for bugs.
+    ///
+    /// The Glitch also breaks apart. Its health is a pool shared by every piece of it, a quarter of it each round:
+    /// when the piece takes its share it splits into two smaller, quicker pieces, each with half; they split in turn,
+    /// three times over, down to eight little ones. The bar is the whole pool and the fight ends with the last piece.
+    /// The pieces are bodies the boss wears, not bosses of their own: hits on them come off the pool.
     /// </summary>
     public class GlitchBoss : BossEnemy
     {
@@ -51,6 +56,32 @@ namespace Shrunk
         public Enemy[] friends;
         public int friendsPerPhase = 2;
 
+        [Header("Breaking apart")]
+        [Tooltip("How many times it splits: each round there are twice as many pieces, each this much smaller. 0 for none.")]
+        public int splits = 3;
+        [Range(0.3f, 1f)] public float pieceShrink = 0.72f;
+
+        /// <summary>Which round of splitting this piece is from: 0 is the whole thing.</summary>
+        public int Generation { get; private set; }
+        /// <summary>What this piece has left of its own share.</summary>
+        public int PieceHealth { get; private set; }
+        /// <summary>A copy worn as one of the boss's pieces, not the boss itself.</summary>
+        public bool IsPiece => _root != null;
+        /// <summary>How many pieces are fighting right now, the boss's own body included.</summary>
+        public int PiecesLeft => _root != null ? _root.PiecesLeft : 1 + _pieces.Count;
+        /// <summary>The pieces besides the boss's own body.</summary>
+        public System.Collections.Generic.IReadOnlyList<GlitchBoss> Pieces => _pieces;
+
+        bool Splits => splits > 0 && canBlink && canScan; // the Cursor stays whole
+
+        GlitchBoss _root;
+        readonly System.Collections.Generic.List<GlitchBoss> _pieces = new System.Collections.Generic.List<GlitchBoss>();
+        static bool _makingPiece;
+        int _pieceMax;
+        bool _clicksSet;
+        int _plainClicks;
+        float _plainRest;
+
         public Act Current { get; private set; }
         public int Clicks { get; private set; }
         public int Blinks { get; private set; }
@@ -64,11 +95,182 @@ namespace Shrunk
 
         protected override void OnEnable()
         {
+            var bossBefore = InPlay;
             base.OnEnable();
             Current = Act.Drift;
             _timer = 1.5f;
             Clicks = Blinks = Rows = 0;
             _turn = 0;
+            if (!_clicksSet)
+            {
+                _clicksSet = true;
+                _plainClicks = clicks;
+                _plainRest = restBetween;
+            }
+            clicks = _plainClicks;
+            restBetween = _plainRest;
+            Generation = 0;
+            transform.localScale = Vector3.one;
+            Health.Damaged += OnPieceHit;
+            if (_makingPiece)
+            {
+                // A copy being made as a piece: the bar stays with the boss.
+                SetInPlay(bossBefore);
+                return;
+            }
+            _root = null;
+            _pieces.Clear();
+            if (!Splits) return;
+            // The pool is four rounds of the same share: the whole thing, two halves, four quarters, eight eighths.
+            // Each share a multiple of what it is halved into, so every half is whole.
+            int step = 1 << splits;
+            int share = Mathf.Max(1, Mathf.CeilToInt(Health.maxHealth / (float)(splits + 1) / step)) * step;
+            Health.SetMaxHealth(share * (splits + 1), true);
+            _pieceMax = PieceHealth = share;
+        }
+
+        protected override void OnDisable()
+        {
+            Health.Damaged -= OnPieceHit;
+            base.OnDisable();
+            // The boss gone (beaten, or the floor gone): its pieces go with it.
+            if (_root == null)
+            {
+                foreach (var piece in _pieces) if (piece != null) Destroy(piece.gameObject);
+                _pieces.Clear();
+            }
+        }
+
+        // A hit on any body comes off that piece's share, and off the pool the bar shows.
+        void OnPieceHit(int amount, Vector3 direction)
+        {
+            if (amount <= 0) return;
+            GlitchBoss boss = _root != null ? _root : this;
+            if (!boss.Splits || (boss._pieces.Count == 0 && Generation >= boss.splits)) return; // the last piece: an ordinary boss
+            PieceHealth = Mathf.Max(0, PieceHealth - amount);
+            if (_root != null) Health.Restore(Health.maxHealth); // a piece's own health never runs out; its share does
+            boss.SyncPool();
+            if (PieceHealth <= 0) boss.Broken(this);
+        }
+
+        int PoolLeft()
+        {
+            int left = PieceHealth;
+            foreach (var piece in _pieces) if (piece != null) left += piece.PieceHealth;
+            // Every round still to come is in the pool too.
+            left += FutureShare(this);
+            foreach (var piece in _pieces) if (piece != null) left += FutureShare(piece);
+            return left;
+        }
+
+        // What a piece still holds in the rounds below it: each round below is its whole share again.
+        int FutureShare(GlitchBoss piece) => piece._pieceMax * (splits - piece.Generation);
+
+        void SyncPool()
+        {
+            int left = PoolLeft();
+            if (left > 0) Health.Restore(left);
+            else if (!Health.IsDead) Health.Kill();
+        }
+
+        // One piece has taken its share: it splits in two, or, the smallest, it is gone.
+        void Broken(GlitchBoss piece)
+        {
+            Fx.Burst(piece.transform.position + Vector3.up * 0.8f * piece.transform.localScale.y, Fx.ColourOf(piece.visual), 22, 6f, 0.18f, 0.5f);
+            Sfx.Play(SfxId.EnemyDie, 1.2f);
+            if (piece.Generation < splits)
+            {
+                int each = Mathf.Max(1, piece._pieceMax / 2);
+                Vector3 side = piece.transform.right * (1.4f * piece.transform.localScale.x);
+                // The piece itself becomes one half, and a new one the other.
+                piece.Become(piece.Generation + 1, each);
+                Nudge(piece, side);
+                var other = MakePiece(piece.Generation, each, piece.transform.position - side);
+                if (other == null)
+                {
+                    // Nowhere to put it: the one half holds both shares.
+                    piece._pieceMax = piece.PieceHealth = each * 2;
+                }
+                SyncPool();
+                return;
+            }
+
+            // The smallest pieces just go. If that was the boss's own body, it carries on as another piece.
+            if (piece != this)
+            {
+                _pieces.Remove(piece);
+                Destroy(piece.gameObject);
+                SyncPool();
+                return;
+            }
+            GlitchBoss next = null;
+            foreach (var other in _pieces)
+                if (other != null && (next == null || (other.transform.position - transform.position).sqrMagnitude < (next.transform.position - transform.position).sqrMagnitude)) next = other;
+            if (next == null)
+            {
+                SyncPool();
+                return;
+            }
+            _pieces.Remove(next);
+            Controller.enabled = false;
+            transform.SetPositionAndRotation(next.transform.position, next.transform.rotation);
+            Controller.enabled = true;
+            Become(next.Generation, next._pieceMax);
+            PieceHealth = next.PieceHealth;
+            Destroy(next.gameObject);
+            SyncPool();
+        }
+
+        // Smaller, quicker, simpler: the little ones only click, and not as often.
+        void Become(int generation, int share)
+        {
+            Generation = generation;
+            _pieceMax = PieceHealth = share;
+            transform.localScale = Vector3.one * Mathf.Pow(pieceShrink, generation);
+            if (_root != null) SpeedMultiplier = 1f + 0.15f * generation;
+            restBetween = _plainRest * (1f + 0.4f * generation);
+            clicks = generation >= 3 ? 1 : generation >= 2 ? 2 : _plainClicks;
+            Current = Act.Drift;
+            _timer = 0.6f + 0.3f * generation;
+        }
+
+        GlitchBoss MakePiece(int generation, int share, Vector3 at)
+        {
+            if (UnityEngine.AI.NavMesh.SamplePosition(at, out var hit, 3f, UnityEngine.AI.NavMesh.AllAreas)) at = hit.position;
+            else at = transform.position;
+            GlitchBoss piece;
+            _makingPiece = true;
+            try
+            {
+                var from = SourcePrefab as GlitchBoss;
+                piece = Instantiate(from != null ? from : this, at + Vector3.up * 0.05f, transform.rotation, transform.parent);
+            }
+            finally
+            {
+                _makingPiece = false;
+            }
+            piece.name = name.Replace("(Clone)", "").Trim() + " piece";
+            piece._root = this;
+            piece.dropsLoot = false;
+            piece.canScan = false;
+            piece.canBlink = generation < 2;
+            piece.friends = null;
+            piece.SourcePrefab = SourcePrefab;
+            piece.telegraphMaterial = telegraphMaterial;
+            // Its own health is only for being hit: what it has left is its share.
+            piece.Health.SetMaxHealth(99999, true);
+            piece.Become(generation, share);
+            _pieces.Add(piece);
+            return piece;
+        }
+
+        static void Nudge(GlitchBoss piece, Vector3 by)
+        {
+            Vector3 to = piece.transform.position + by;
+            if (!UnityEngine.AI.NavMesh.SamplePosition(to, out var hit, 2f, UnityEngine.AI.NavMesh.AllAreas)) return;
+            piece.Controller.enabled = false;
+            piece.transform.position = new Vector3(hit.position.x, piece.transform.position.y, hit.position.z);
+            piece.Controller.enabled = true;
         }
 
         protected override void Think()
@@ -80,7 +282,7 @@ namespace Shrunk
             }
 
             float health = Health01;
-            if ((Phase == 1 && health <= phase2At) || (Phase == 2 && health <= phase3At)) NextPhase();
+            if (_root == null && ((Phase == 1 && health <= phase2At) || (Phase == 2 && health <= phase3At))) NextPhase();
 
             Vector3 toTarget = targetPosition - transform.position;
             toTarget.y = 0f;
@@ -235,6 +437,7 @@ namespace Shrunk
             Phase++;
             SpeedMultiplier = phaseSpeed != null && phaseSpeed.Length >= Phase ? phaseSpeed[Phase - 1] : 1f;
             Sfx.Play(SfxId.BossAppear);
+            if (Splits) return; // it brings its own company now
             for (int i = 0; friends != null && friends.Length > 0 && i < friendsPerPhase; i++)
             {
                 Enemy friend = friends[Random.Range(0, friends.Length)];

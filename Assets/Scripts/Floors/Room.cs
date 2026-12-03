@@ -31,6 +31,15 @@ namespace Shrunk
 
             bool ceiling = biome.ceiling && biome.ceilingMaterial != null;
             RoomMesh.Build(shape, biome.wallHeight, ceiling, out room._visual, out room._collision);
+            float shownHeight = biome.wallHeight;
+            if (biome.OpenAir)
+            {
+                // Out of doors the walls are a hedge to look over, with the sky above; what stops things is as tall as ever.
+                shownHeight = Mathf.Min(biome.openAirWalls, biome.wallHeight);
+                Destroy(room._visual);
+                RoomMesh.Build(shape, shownHeight, false, out room._visual, out Mesh spare);
+                Destroy(spare);
+            }
             go.AddComponent<MeshFilter>().sharedMesh = room._visual;
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterials = ceiling
@@ -51,8 +60,16 @@ namespace Shrunk
                 var door = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 door.name = (Doors)(1 << side) + " Door";
                 door.transform.SetParent(go.transform, false);
-                door.transform.localPosition = new Vector3(d.x * edge, biome.wallHeight * 0.5f, d.y * edge);
-                door.transform.localScale = new Vector3(alongX ? RoomShape.TileSize * RoomShape.DoorWidth : 0.8f, biome.wallHeight, alongX ? 0.8f : RoomShape.TileSize * RoomShape.DoorWidth);
+                door.transform.localPosition = new Vector3(d.x * edge, shownHeight * 0.5f, d.y * edge);
+                door.transform.localScale = new Vector3(alongX ? RoomShape.TileSize * RoomShape.DoorWidth : 0.8f, shownHeight, alongX ? 0.8f : RoomShape.TileSize * RoomShape.DoorWidth);
+                if (shownHeight < biome.wallHeight)
+                {
+                    // A low gate to look at, as tall as the walls to walk into.
+                    var box = door.GetComponent<BoxCollider>();
+                    float tall = biome.wallHeight / shownHeight;
+                    box.size = new Vector3(1f, tall, 1f);
+                    box.center = new Vector3(0f, (tall - 1f) * 0.5f, 0f);
+                }
                 door.GetComponent<Renderer>().sharedMaterial = biome.doorMaterial;
                 door.SetActive(false);
                 room._doors[side] = door;

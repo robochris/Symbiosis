@@ -106,6 +106,104 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
+        public IEnumerator The_glitch_breaks_into_smaller_pieces_and_ends_with_the_last()
+        {
+            Assert.IsTrue(_floors.SetBiome("console"));
+            yield return MeetBoss(10);
+            var glitch = (GlitchBoss)_floors.Boss;
+            int pool = glitch.Health.maxHealth;
+            Assert.AreEqual(0, pool % 4, "the pool is not four equal rounds");
+            int share = pool / 4;
+            Assert.AreEqual(1, glitch.PiecesLeft);
+
+            // Its first quarter: it splits in two, smaller, with the bar still on the one boss.
+            glitch.Health.TakeDamage(share, Vector3.forward);
+            yield return null;
+            Assert.AreEqual(2, glitch.PiecesLeft);
+            Assert.AreEqual(pool - share, glitch.Health.Current, "the bar is not the pool");
+            Assert.AreSame(glitch, BossEnemy.InPlay, "a piece took the bar");
+            Assert.AreSame(glitch, _floors.Boss);
+            Assert.Less(glitch.transform.localScale.x, 0.8f, "it did not get smaller");
+            var piece = glitch.Pieces[0];
+            Assert.IsTrue(piece.IsPiece);
+            Assert.AreEqual(1, piece.Generation);
+            Assert.AreEqual(share / 2, piece.PieceHealth);
+
+            // A hit on a piece comes off the pool; when it has taken its half it splits again.
+            piece.Health.TakeDamage(share / 2, Vector3.forward);
+            yield return null;
+            Assert.AreEqual(3, glitch.PiecesLeft);
+            Assert.IsFalse(piece.Health.IsDead);
+
+            // Break every piece, smallest round and all: nothing dies early, and the last one ends the fight.
+            int kills = RunState.Kills;
+            for (int guard = 0; guard < 200 && !glitch.Health.IsDead; guard++)
+            {
+                GlitchBoss next = glitch.Pieces.Count > 0 ? glitch.Pieces[0] : glitch;
+                Assert.AreEqual(kills, RunState.Kills, "a piece counted as the boss beaten");
+                next.Health.TakeDamage(Mathf.Max(1, next.PieceHealth), Vector3.forward);
+                yield return null;
+            }
+            Assert.IsTrue(glitch.Health.IsDead, "the last piece did not end it");
+            Assert.AreEqual(0, glitch.Pieces.Count);
+            yield return null;
+            Assert.IsTrue(Achievements.Has(AchievementId.Patched));
+        }
+
+        [Test]
+        public void Later_bosses_play_faster_and_big_builds_meet_more_health()
+        {
+            Assert.AreEqual(1f, BossEnemy.FuryFor(300, 1), 0.001f, "the Ant Queen is the yardstick");
+            Assert.AreEqual(1f, BossEnemy.FuryFor(100, 1), 0.001f, "a small boss is slowed");
+            Assert.Greater(BossEnemy.FuryFor(520, 1), 1.15f, "the Lawnmower is no quicker than the Queen");
+            Assert.LessOrEqual(BossEnemy.FuryFor(750, 1), 1.35f);
+            Assert.Greater(BossEnemy.FuryFor(300, 3), BossEnemy.FuryFor(300, 1), "deeper is no quicker");
+            Assert.AreEqual(1f, BossEnemy.HealthForBuild(0), 0.001f);
+            Assert.AreEqual(1.2f, BossEnemy.HealthForBuild(10), 0.001f);
+            Assert.AreEqual(1.5f, BossEnemy.HealthForBuild(80), 0.001f, "no cap on a big build");
+        }
+
+        [UnityTest]
+        public IEnumerator A_boss_gets_angry_near_the_end_and_the_camera_looks_it_in_the_face()
+        {
+            Assert.IsTrue(_floors.SetBiome("shed"));
+            ScreenCards.ShowInTests = true;
+            try
+            {
+                _floors.BuildFloor(10);
+                yield return null;
+                _player.Teleport(_floors.ArenaCentre + new Vector3(0f, 0.05f, -9f));
+                yield return WaitUntil(() => _floors.Boss != null, 4f, "the boss");
+                var boss = _floors.Boss;
+                var camera = CameraFollow.Instance;
+                // The close-up: away to the boss while the world is held, then back to the player.
+                yield return null;
+                Assert.IsTrue(camera.ShowingOff, "no look at the boss as it walks on");
+                float nearest = float.MaxValue;
+                for (float t = 0f; t < 1.2f; t += Time.unscaledDeltaTime)
+                {
+                    nearest = Mathf.Min(nearest, Vector3.Distance(camera.transform.position, boss.transform.position));
+                    yield return null;
+                }
+                Assert.Less(nearest, Vector3.Distance(PlayerController.Instance.transform.position, boss.transform.position), "the camera never went to it");
+                for (float t = 0f; t < 6f && camera.ShowingOff; t += Time.unscaledDeltaTime) yield return null;
+                Assert.IsFalse(camera.ShowingOff, "the camera stayed on the boss");
+                Assert.AreEqual(0f, camera.ShowcaseWeight, 0.001f);
+
+                float calm = boss.Fury;
+                Assert.Greater(calm, 1.1f, "the Lawnmower plays at the Queen's pace");
+                boss.Health.TakeDamage(Mathf.CeilToInt(boss.Health.maxHealth * 0.8f), Vector3.forward);
+                yield return null;
+                yield return null;
+                Assert.Greater(boss.Fury, calm, "no fury at the end");
+            }
+            finally
+            {
+                ScreenCards.ShowInTests = false;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator The_cursor_only_clicks()
         {
             Assert.IsTrue(_floors.SetBiome("console"));

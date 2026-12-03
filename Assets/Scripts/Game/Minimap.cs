@@ -33,6 +33,9 @@ namespace Shrunk
 
         readonly Dictionary<Vector2Int, Image> _tiles = new Dictionary<Vector2Int, Image>();
 
+        /// <summary>True when the square for this cell is on the map right now.</summary>
+        public bool Shows(Vector2Int cell) => _tiles.TryGetValue(cell, out var tile) && tile.enabled;
+
         public int VisibleTiles
         {
             get
@@ -170,8 +173,27 @@ namespace Shrunk
                 }
 
                 bool discovered = node.visited;
+                // A secret room is not on the map until its wall is down, whoever has stood where. A Compound Eye sees
+                // the cracks from next door: it shows faintly once a room beside it is found.
+                if (node.type == RoomType.Secret)
+                {
+                    var secret = floors.Secret;
+                    bool open = secret == null || secret.Broken;
+                    bool eye = false;
+                    var player = PlayerController.Instance;
+                    if (!open && player != null && player.Items != null && player.Items.Count(ItemType.CompoundEye) > 0)
+                        foreach (var neighbour in floors.Layout.Neighbours(node)) eye |= neighbour.visited;
+                    discovered = open ? node.visited : eye;
+                    tile.enabled = discovered;
+                    if (!discovered) continue;
+                    Color hidden = ColorFor(node.type);
+                    hidden.a = open && node.visited ? 1f : 0.35f;
+                    tile.color = hidden;
+                    tile.rectTransform.localScale = Vector3.one * (node == floors.CurrentNode ? 1.25f : 1f);
+                    continue;
+                }
                 // The machine's room is not on the map until somebody walks into it.
-                if (!discovered && node.type != RoomType.Machine && node.type != RoomType.Secret)
+                if (!discovered && node.type != RoomType.Machine)
                 {
                     foreach (var neighbour in floors.Layout.Neighbours(node))
                     {

@@ -155,6 +155,43 @@ namespace Shrunk.Tests
         }
 
         [UnityTest]
+        public IEnumerator Out_of_doors_the_walls_are_low_to_look_at_and_as_tall_as_ever_to_walk_into()
+        {
+            Assert.IsTrue(_floors.SetBiome("shed"));
+            _floors.BuildFloor(2);
+            yield return null;
+            var biome = _floors.biome;
+            Assert.IsTrue(biome.OpenAir, "the garden has a roof");
+            Assert.Greater(_floors.DrawDistance, _floors.drawDistance, "no further view out of doors");
+            Room room = _floors.CurrentRoom;
+            var shown = room.GetComponent<MeshFilter>().sharedMesh.bounds;
+            var solid = room.GetComponent<MeshCollider>().sharedMesh.bounds;
+            Assert.LessOrEqual(shown.max.y, biome.openAirWalls + 0.01f, "the walls are drawn full height");
+            Assert.GreaterOrEqual(solid.max.y, biome.wallHeight - 0.01f, "the walls can be jumped");
+            Assert.IsNotNull(GameObject.Find("Open Ground"), "nothing beyond the hedges");
+
+            // A door is low too, and still stops you.
+            GameObject door = null;
+            foreach (var node in _floors.Layout.ordered)
+            {
+                var r = _floors.RoomAt(node.cell);
+                for (int side = 0; side < 4 && door == null; side++) door = r.DoorObject(side);
+                if (door != null) break;
+            }
+            Assert.IsNotNull(door);
+            Assert.LessOrEqual(door.transform.lossyScale.y, biome.openAirWalls + 0.01f);
+            var box = door.GetComponent<BoxCollider>();
+            Assert.GreaterOrEqual((box.center.y + box.size.y * 0.5f) * door.transform.lossyScale.y + door.transform.position.y - _floors.RoomAt(_floors.Layout.start.cell).transform.position.y, biome.wallHeight - 0.05f);
+
+            // Underground is still closed in.
+            Assert.IsTrue(_floors.SetBiome("ants"));
+            _floors.BuildFloor(2);
+            yield return null;
+            Assert.IsFalse(_floors.biome.OpenAir);
+            Assert.IsNull(GameObject.Find("Open Ground"));
+        }
+
+        [UnityTest]
         public IEnumerator A_shop_faces_its_door_with_the_wares_in_front_of_the_merchant()
         {
             for (int number = 1; number <= 6; number++)
@@ -865,7 +902,7 @@ namespace Shrunk.Tests
             {
                 Room room = _floors.RoomAt(node.cell);
                 Vector2Int away = node.cell - _floors.CurrentNode.cell;
-                bool near = Mathf.Abs(away.x) + Mathf.Abs(away.y) <= _floors.drawDistance;
+                bool near = Mathf.Abs(away.x) + Mathf.Abs(away.y) <= _floors.DrawDistance;
                 Assert.AreEqual(near, room.Drawn, $"room {node.cell}, player in {_floors.CurrentNode.cell}");
                 Assert.AreEqual(near, room.GetComponent<MeshRenderer>().enabled);
                 Assert.IsTrue(room.GetComponent<MeshCollider>().enabled, "a room that is not drawn must still be solid");

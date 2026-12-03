@@ -84,6 +84,9 @@ namespace Shrunk.Tests
             Assert.AreEqual(RadioMoment.RunStart, _radio.LastMoment);
             Assert.IsTrue(_radio.Showing);
             Assert.That(RadioLines.PoolFor(RadioMoment.RunStart), Does.Contain(_radio.LastLine));
+            // The box hugs the line: a heading and a few lines of words, not a tall empty card.
+            Assert.Greater(_radio.PanelHeight, 80f, "the box is too small for its words");
+            Assert.Less(_radio.PanelHeight, 46f + 36f * (1 + _radio.LastLine.Length / 24) + 30f, "the box is taller than its words");
 
             // A plain next floor is only chatter, and chatter is off here.
             int said = _radio.SaidCount;

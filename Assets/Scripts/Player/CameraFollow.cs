@@ -244,6 +244,73 @@ namespace Shrunk
             _shake = Mathf.MoveTowards(_shake, 0f, shakeDecay * Time.deltaTime * Mathf.Max(_shake, 0.1f));
             Pull = Mathf.SmoothDamp(Pull, WantedPull(), ref _pullVelocity, autoEaseTime);
             Apply();
+            ApplyShowcase();
+        }
+
+        [Header("Boss close-up")]
+        [Tooltip("Seconds to fly to the boss's face, and back to the player.")]
+        public float showcaseFlyIn = 0.5f, showcaseFlyOut = 0.55f;
+
+        Transform _showcase;
+        float _showcaseStart, _showcaseLength;
+
+        /// <summary>True while the camera is away looking at a boss.</summary>
+        public bool ShowingOff => _showcase != null && Time.unscaledTime < _showcaseStart + _showcaseLength;
+
+        /// <summary>How far the camera is over to the close-up, 0 to 1.</summary>
+        public float ShowcaseWeight { get; private set; }
+
+        /// <summary>
+        /// Flies the camera to a face for a moment, as a boss walks on: in, a hold, and back to the player, all in real
+        /// time so it plays while the world is held still.
+        /// </summary>
+        public void Showcase(Transform subject, float seconds)
+        {
+            if (subject == null || seconds <= 0f) return;
+            _showcase = subject;
+            _showcaseStart = Time.unscaledTime;
+            _showcaseLength = Mathf.Max(seconds, showcaseFlyIn + showcaseFlyOut + 0.2f);
+        }
+
+        void ApplyShowcase()
+        {
+            ShowcaseWeight = 0f;
+            if (_showcase == null) return;
+            float t = Time.unscaledTime - _showcaseStart;
+            if (t >= _showcaseLength || !_showcase.gameObject.activeInHierarchy)
+            {
+                _showcase = null;
+                return;
+            }
+            float into = Mathf.Clamp01(t / showcaseFlyIn), back = Mathf.Clamp01((_showcaseLength - t) / showcaseFlyOut);
+            float weight = Mathf.SmoothStep(0f, 1f, Mathf.Min(into, back));
+            ShowcaseWeight = weight;
+
+            // How big it is, from what it is drawn with: the face is near the top, the camera stands off by its size.
+            Bounds bounds = new Bounds(_showcase.position + Vector3.up, Vector3.one);
+            bool any = false;
+            foreach (var shown in _showcase.GetComponentsInChildren<Renderer>())
+            {
+                if (shown is ParticleSystemRenderer || shown is LineRenderer || shown is TrailRenderer || !shown.enabled) continue;
+                if (!any) { bounds = shown.bounds; any = true; }
+                else bounds.Encapsulate(shown.bounds);
+            }
+            float size = Mathf.Clamp(Mathf.Max(bounds.extents.x, bounds.extents.y, bounds.extents.z), 0.6f, 6f);
+            Vector3 face = new Vector3(bounds.center.x, bounds.min.y + bounds.size.y * 0.72f, bounds.center.z);
+
+            // From the player's side of it, so it is looking this way, a little above its eyes.
+            Vector3 toward = (target != null ? target.position : transform.position) - _showcase.position;
+            toward.y = 0f;
+            if (toward.sqrMagnitude < 0.01f) toward = _showcase.forward;
+            toward.Normalize();
+            Vector3 wanted = face + toward * (size * 2.1f + 1.6f) + Vector3.up * (size * 0.35f + 0.3f);
+            // Never through a wall: in front of whatever is between the face and the spot.
+            Vector3 line = wanted - face;
+            float room = ClearDistance(face, line.normalized, line.magnitude);
+            wanted = face + line.normalized * room;
+            Quaternion look = Quaternion.LookRotation(face - wanted, Vector3.up);
+
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, wanted, weight), Quaternion.Slerp(transform.rotation, look, weight));
         }
 
         bool IsBehind => mode == CameraMode.Shoulder || mode == CameraMode.Wide || mode == CameraMode.Auto;

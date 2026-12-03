@@ -898,6 +898,70 @@ namespace Shrunk.Tests
         }
 
         [UnityTest, Explicit]
+        public IEnumerator Capture_feedback()
+        {
+            SaveSystem.Profile = "tests";
+            SaveSystem.Wipe();
+            GameSettings.Reset();
+            GameSettings.Radio = 0;
+            ScreenCards.ShowInTests = true;
+            string folder = Path.Combine(Path.GetTempPath(), "shrunk-tests", "shots");
+            Directory.CreateDirectory(folder);
+            try
+            {
+                SceneManager.LoadScene("Run");
+                yield return null;
+                yield return null;
+                var player = PlayerController.Instance;
+                player.Input.overrideFrame = new InputFrame();
+                player.Health.SetInvulnerable(600f);
+                var floors = FloorManager.Instance;
+
+                // The garden, out of doors.
+                Assert.IsTrue(floors.SetBiome("shed"));
+                floors.BuildFloor(3);
+                yield return new WaitForSecondsRealtime(3.5f);
+                yield return Screen(Path.Combine(folder, "garden.png"), 2400, 1080);
+                Assert.IsTrue(floors.SetBiome("forest"));
+                floors.BuildFloor(3);
+                yield return new WaitForSecondsRealtime(3.5f);
+                yield return Screen(Path.Combine(folder, "forest.png"), 2400, 1080);
+
+                // The Lawnmower walks on: the camera on its face.
+                Assert.IsTrue(floors.SetBiome("shed"));
+                floors.BuildFloor(10);
+                yield return null;
+                player.Teleport(floors.ArenaCentre + new Vector3(0f, 0.05f, -9f));
+                for (float t = 0f; t < 4f && floors.Boss == null; t += Time.unscaledDeltaTime) yield return null;
+                yield return new WaitForSecondsRealtime(0.9f);
+                yield return Screen(Path.Combine(folder, "boss-closeup.png"), 2400, 1080);
+                for (float t = 0f; t < 6f && Time.timeScale == 0f; t += Time.unscaledDeltaTime) yield return null;
+                floors.Boss.Health.Kill();
+                yield return new WaitForSeconds(1f);
+
+                // The Glitch, broken into pieces.
+                Assert.IsTrue(floors.SetBiome("console"));
+                floors.BuildFloor(10);
+                yield return null;
+                player.Teleport(floors.ArenaCentre + new Vector3(0f, 0.05f, -9f));
+                for (float t = 0f; t < 4f && floors.Boss == null; t += Time.unscaledDeltaTime) yield return null;
+                for (float t = 0f; t < 6f && Time.timeScale == 0f; t += Time.unscaledDeltaTime) yield return null;
+                var glitch = (GlitchBoss)floors.Boss;
+                int share = glitch.Health.maxHealth / 4;
+                glitch.Health.TakeDamage(share, Vector3.forward);
+                yield return new WaitForSeconds(0.6f);
+                if (glitch.Pieces.Count > 0) glitch.Pieces[0].Health.TakeDamage(share / 2, Vector3.forward);
+                glitch.Health.TakeDamage(share / 2, Vector3.forward);
+                yield return new WaitForSeconds(1.5f);
+                yield return Screen(Path.Combine(folder, "glitch-pieces.png"), 2400, 1080);
+            }
+            finally
+            {
+                ScreenCards.ShowInTests = false;
+            }
+        }
+
+        [UnityTest, Explicit]
         public IEnumerator Capture_phone()
         {
             SaveSystem.Profile = "tests";

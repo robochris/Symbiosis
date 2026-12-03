@@ -34,6 +34,7 @@ namespace Shrunk
         protected override void LateUpdate()
         {
             base.LateUpdate();
+            CheckFury();
             var player = PlayerController.Instance;
             if (player == null || Time.deltaTime <= 0f) return;
             Vector3 at = player.transform.position;
@@ -51,9 +52,49 @@ namespace Shrunk
         }
         public float Health01 => Health.maxHealth > 0 ? (float)Health.Current / Health.maxHealth : 0f;
 
+        /// <summary>
+        /// How much faster than the Ant Queen this boss plays: one with more health was meant as a later, harder fight,
+        /// and it plays like one. 300 health (the Queen) is 1; the toughest are about a third faster.
+        /// </summary>
+        public static float FuryFor(int bornHealth, int depth) =>
+            Mathf.Clamp(1f + (bornHealth - 300) / 1200f, 1f, 1.35f) * (1f + 0.05f * Mathf.Clamp(depth - 1, 0, 4));
+
+        [Tooltip("Under this much health left it gets angry: quicker still.")]
+        [Range(0f, 1f)] public float furyAt = 0.25f;
+        public float furyBoost = 1.15f;
+
+        /// <summary>A run carrying a lot meets a boss with more to it: 2% more health an item, up to half again.</summary>
+        public static float HealthForBuild(int items) => 1f + Mathf.Min(0.5f, 0.02f * Mathf.Max(0, items));
+
+        protected override float BuildHealth
+        {
+            get
+            {
+                var player = PlayerController.Instance;
+                return HealthForBuild(player != null && player.Items != null ? player.Items.Collected.Count : 0);
+            }
+        }
+
+        float _calmFury = 1f;
+        bool _angry;
+
+        void CheckFury()
+        {
+            if (!_angry && Health.Current > 0 && Health01 <= furyAt)
+            {
+                _angry = true;
+                Fury = _calmFury * furyBoost;
+                Fx.Burst(transform.position + Vector3.up, new Color(1f, 0.35f, 0.25f), 18, 6f, 0.2f, 0.5f);
+            }
+        }
+
         protected override void OnEnable()
         {
             base.OnEnable();
+            var floors = FloorManager.Instance;
+            _calmFury = FuryFor(BornMaxHealth, floors != null ? floors.depth : 1);
+            Fury = _calmFury;
+            _angry = false;
             InPlay = this;
             Phase = 1;
             _trackingPlayer = false;
@@ -66,6 +107,9 @@ namespace Shrunk
             base.OnDisable();
             if (InPlay == this) InPlay = null;
         }
+
+        /// <summary>For a boss that makes copies of itself: puts the bar back on the one that counts.</summary>
+        protected static void SetInPlay(BossEnemy boss) => InPlay = boss;
 
         /// <summary>What the boss leaves behind, on top of the usual coins. Called when it dies.</summary>
         public virtual void DropRewards()

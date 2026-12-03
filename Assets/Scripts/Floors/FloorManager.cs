@@ -365,6 +365,7 @@ namespace Shrunk
                 Sfx.Play(SfxId.NextFloor);
                 Fade.In();
             }
+            LayGround();
             FloorBuilt?.Invoke(this);
             Enter(Layout.start);
         }
@@ -846,16 +847,45 @@ namespace Shrunk
         [Tooltip("Rooms further than this many squares from the player are not drawn. Two covers the longest view through two doorways in a line.")]
         public int drawDistance = 2;
 
+        /// <summary>How far rooms are drawn on this floor: further out of doors, where the walls are low enough to see over.</summary>
+        public int DrawDistance => biome != null && biome.OpenAir ? drawDistance + 2 : drawDistance;
+
+        GameObject _ground;
+
+        // Out of doors, a wide plain under the whole floor, a hair below it: what is seen over the hedges.
+        void LayGround()
+        {
+            if (_ground != null) Destroy(_ground);
+            if (biome == null || !biome.OpenAir || Layout == null) return;
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            foreach (var cell in Layout.rooms.Keys)
+            {
+                min = Vector2.Min(min, new Vector2(cell.x, cell.y) * cellSize);
+                max = Vector2.Max(max, new Vector2(cell.x, cell.y) * cellSize);
+            }
+            _ground = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            _ground.name = "Open Ground";
+            Destroy(_ground.GetComponent<Collider>());
+            _ground.transform.SetParent(transform, false);
+            Vector2 middle = (min + max) * 0.5f;
+            float span = Mathf.Max(max.x - min.x, max.y - min.y) + cellSize * 8f;
+            _ground.transform.SetPositionAndRotation(new Vector3(middle.x, -0.03f, middle.y), Quaternion.Euler(90f, 0f, 0f));
+            _ground.transform.localScale = new Vector3(span, span, 1f);
+            var renderer = _ground.GetComponent<Renderer>();
+            renderer.sharedMaterial = biome.floorMaterial != null ? biome.floorMaterial : biome.wallMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         void Enter(RoomNode node)
         {
             CurrentNode = node;
-            node.visited = true;
+            if (node.type != RoomType.Secret || Secret == null || Secret.Broken) node.visited = true;
 
             // Every room is a closed box, so far ones can't be seen: only the ones near the player are drawn.
             foreach (var pair in _rooms)
             {
                 Vector2Int away = pair.Key - node.cell;
-                pair.Value.SetDrawn(Mathf.Abs(away.x) + Mathf.Abs(away.y) <= drawDistance);
+                pair.Value.SetDrawn(Mathf.Abs(away.x) + Mathf.Abs(away.y) <= DrawDistance);
             }
             RoomChanged?.Invoke(this);
         }
@@ -1144,6 +1174,7 @@ namespace Shrunk
             }
 
             Enemy enemy = pool.Get();
+            enemy.SourcePrefab = prefab;
             Vector3 facing = lookAt - position;
             facing.y = 0f;
             enemy.transform.SetPositionAndRotation(position + Vector3.up * 0.05f,

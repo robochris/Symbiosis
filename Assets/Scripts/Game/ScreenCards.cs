@@ -675,6 +675,8 @@ namespace Shrunk
             {
                 _announced = floors.Boss;
                 ShowCard(floors.Boss.displayName.ToUpperInvariant(), floors.Boss.subtitle, bossFreeze + 0.5f, true);
+                // A look at its face first, then back to the player as the world starts again.
+                if (!Quiet && CameraFollow.Instance != null) CameraFollow.Instance.Showcase(floors.Boss.transform, bossFreeze + 0.45f);
                 return;
             }
 

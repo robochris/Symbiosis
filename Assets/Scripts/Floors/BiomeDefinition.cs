@@ -49,6 +49,9 @@ namespace Shrunk
         public Material wallMaterial;
         public Material doorMaterial;
         public float wallHeight = 6f;
+        [Tooltip("Out of doors: more than 0 draws the walls only this tall (a hedge, a bank of cloud) with the sky over them. They stop things at their full height all the same.")]
+        public float openAirWalls = 0f;
+        public bool OpenAir => openAirWalls > 0f && !ceiling;
         [Tooltip("On for underground biomes: a roof over every room, so the camera never sees over the walls.")]
         public bool ceiling = true;
         public Material ceilingMaterial;

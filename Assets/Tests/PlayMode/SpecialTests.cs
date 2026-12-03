@@ -76,6 +76,31 @@ namespace Shrunk.Tests
                 Assert.AreEqual(1, wall.node.DoorCount);
                 Assert.IsFalse(wall.node.visited, "the secret room is on the map already");
 
+                // Next door to it, or even squeezed into its square, it is still not on the map.
+                var minimap = Object.FindAnyObjectByType<Minimap>();
+                RoomNode outside = null;
+                foreach (var next in _floors.Layout.Neighbours(wall.node)) outside = next;
+                _player.Teleport(_floors.RoomAt(outside.cell).Centre + Vector3.up * 0.05f);
+                yield return null;
+                yield return null;
+                Assert.IsFalse(minimap.Shows(wall.node.cell), "the secret room shows on the map from next door");
+                _player.Teleport(wall.room.Centre + Vector3.up * 0.05f);
+                yield return null;
+                yield return null;
+                Assert.IsFalse(wall.node.visited, "standing in its square found it");
+                Assert.IsFalse(minimap.Shows(wall.node.cell), "the secret room shows on the map before the wall is down");
+                _player.Teleport(_floors.RoomAt(outside.cell).Centre + Vector3.up * 0.05f);
+                yield return null;
+
+                // A Compound Eye sees the cracks: faintly on the map, from next door.
+                _player.Items.Add(GameAssets.Instance.items.Get(ItemType.CompoundEye));
+                _player.Teleport(wall.room.Centre + Vector3.up * 0.05f);
+                yield return null;
+                _player.Teleport(_floors.RoomAt(outside.cell).Centre + Vector3.up * 0.05f);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(minimap.Shows(wall.node.cell), "the Compound Eye did not spot it");
+
                 SaveSystem.Data.meta.secretsFound = Achievements.SecretsNeeded - 1;
                 wall.GetComponent<Health>().Kill();
                 yield return null;

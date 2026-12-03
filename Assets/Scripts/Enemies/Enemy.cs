@@ -36,6 +36,9 @@ namespace Shrunk
         public bool frozen;
         [Tooltip("Off for things that would be farmed otherwise: larvae and eggs.")]
         public bool dropsLoot = true;
+
+        /// <summary>The prefab this one came out of, set by the floor when it spawns it.</summary>
+        [System.NonSerialized] public Enemy SourcePrefab;
         [Tooltip("When this enemy drops an item, it is usually one of these: hunting a kind of enemy is a way to fish for a kind of item.")]
         public ItemType[] favouredDrops;
 
@@ -58,7 +61,10 @@ namespace Shrunk
         public bool flies;
         public virtual bool IgnoresGroundHazards => flies;
         /// <summary>Everything that changes how fast this enemy moves and attacks, multiplied together.</summary>
-        public float SpeedScale => SpeedMultiplier * (IsBuffed ? 1.4f : 1f) * (IsChilled ? ChilledSpeed : 1f) * WorldSlow * WorldRush * PressureRush;
+        public float SpeedScale => SpeedMultiplier * Fury * (IsBuffed ? 1.4f : 1f) * (IsChilled ? ChilledSpeed : 1f) * WorldSlow * WorldRush * PressureRush;
+
+        /// <summary>A boss's own pace on top of its phases: later bosses, deeper down, and the last of their health run faster.</summary>
+        public float Fury { get; protected set; } = 1f;
         /// <summary>Chilled by an Ice Cube shot: slower in everything it does until it thaws.</summary>
         public bool IsChilled => Time.time < _chilledUntil;
         public const float ChilledSpeed = 0.6f;
@@ -149,6 +155,12 @@ namespace Shrunk
             Mutations = GetComponent<EnemyMutations>();
         }
 
+        /// <summary>Extra health against a big build: bosses only (see BossEnemy).</summary>
+        protected virtual float BuildHealth => 1f;
+
+        /// <summary>The health it was built with, before any scaling.</summary>
+        protected int BornMaxHealth => _bornMaxHealth > 0 ? _bornMaxHealth : Health.maxHealth;
+
         /// <summary>Beaten without ever waking.</summary>
         public bool SleptThrough { get; private set; }
 
@@ -177,7 +189,7 @@ namespace Shrunk
             // Health as built, scaled for the run's pressure. Worked out from the built figure each time, so a pooled
             // enemy never compounds it.
             if (_bornMaxHealth <= 0) _bornMaxHealth = Health.maxHealth;
-            Health.SetMaxHealth(Mathf.CeilToInt(_bornMaxHealth * HealthScale * TwistHealth * DepthHealth), true);
+            Health.SetMaxHealth(Mathf.CeilToInt(_bornMaxHealth * HealthScale * TwistHealth * DepthHealth * BuildHealth), true);
             if (TwistSize != 1f && !(this is BossEnemy))
             {
                 BaseScale = TwistSize;

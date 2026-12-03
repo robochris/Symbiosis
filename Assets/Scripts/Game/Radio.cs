@@ -30,6 +30,10 @@ namespace Shrunk
 
         CanvasGroup _group;
         Text _text;
+        RectTransform _panel;
+
+        /// <summary>How tall the box is for the line it is saying, in canvas units: it hugs the words.</summary>
+        public float PanelHeight => _panel != null ? _panel.sizeDelta.y : 0f;
         string _line = "";
         float _saidAt = -999f, _hideAt;
         System.Random _rng;
@@ -119,9 +123,13 @@ namespace Shrunk
             var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
             var rect = (RectTransform)panel.transform;
             rect.SetParent(canvasObject.transform, false);
-            rect.anchorMin = new Vector2(0.02f, 0.445f);
+            // Hangs from a fixed top, as tall as the line needs (see Fit).
+            rect.anchorMin = new Vector2(0.02f, 0.68f);
             rect.anchorMax = new Vector2(0.262f, 0.68f);
+            rect.pivot = new Vector2(0f, 1f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.sizeDelta = new Vector2(0f, 200f);
+            _panel = rect;
             var image = panel.GetComponent<Image>();
             image.color = Color.clear;
             image.raycastTarget = false;
@@ -131,10 +139,27 @@ namespace Shrunk
             _group.blocksRaycasts = false;
 
             Font font = UiKit.TextFont;
-            Text name = MakeText(rect, font, 26, FontStyle.Bold, new Vector2(0f, 0.8f), new Vector2(1f, 1f), TextAnchor.MiddleLeft);
+            Text name = MakeText(rect, font, 26, FontStyle.Bold, new Vector2(0f, 1f), new Vector2(1f, 1f), TextAnchor.MiddleLeft);
+            name.rectTransform.offsetMin = new Vector2(18f, -HeaderHeight);
+            name.rectTransform.offsetMax = new Vector2(-18f, -6f);
             name.text = RadioLines.Speaker + "  ·  radio";
             name.color = new Color(0.55f, 0.9f, 1f);
-            _text = MakeText(rect, font, 28, FontStyle.Normal, new Vector2(0f, 0f), new Vector2(1f, 0.82f), TextAnchor.UpperLeft);
+            _text = MakeText(rect, font, 28, FontStyle.Normal, new Vector2(0f, 0f), new Vector2(1f, 1f), TextAnchor.UpperLeft);
+            _text.rectTransform.offsetMax = new Vector2(-18f, -HeaderHeight);
+        }
+
+        const float HeaderHeight = 46f;
+
+        // The box as tall as the whole line will be once typed out, so it does not grow as the letters come.
+        void Fit(string line)
+        {
+            if (_panel == null || _text == null) return;
+            Canvas.ForceUpdateCanvases();
+            float width = _text.rectTransform.rect.width;
+            if (width <= 1f) width = 420f;
+            var settings = _text.GetGenerationSettings(new Vector2(width, 0f));
+            float words = _text.cachedTextGeneratorForLayout.GetPreferredHeight(line, settings) / Mathf.Max(0.01f, _text.pixelsPerUnit);
+            _panel.sizeDelta = new Vector2(0f, Mathf.Ceil(HeaderHeight + words + 18f));
         }
 
         static Text MakeText(RectTransform parent, Font font, int size, FontStyle style, Vector2 anchorMin, Vector2 anchorMax, TextAnchor anchor)
@@ -209,6 +234,7 @@ namespace Shrunk
             // Long enough to type it out and then read it.
             _hideAt = _saidAt + _line.Length / lettersPerSecond + 2.6f + _line.Length * 0.035f;
             _text.text = "";
+            Fit(_line);
             _group.alpha = 1f;
             // The lab has no save point of its own, so what was heard there is written down now.
             if (FloorManager.Instance == null) SaveSystem.Save();
