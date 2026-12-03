@@ -223,11 +223,15 @@ namespace Shrunk
             {
                 int children = 1 + 2 * _shot.split;
                 float spread = 70f + 20f * (_shot.split - 1);
-                for (int i = 0; i < children; i++)
+                float scale = 1f;
+                int made = _team == Team.Player ? Room(children, out scale) : children;
+                for (int i = 0; i < made; i++)
                 {
-                    float angle = -spread * 0.5f + spread * i / (children - 1);
+                    float angle = made == 1 ? 0f : -spread * 0.5f + spread * i / (made - 1);
                     Vector3 direction = Quaternion.Euler(0f, angle, 0f) * _direction;
-                    _pool.Get().Launch(transform.position, direction, _speed, _shot.Child(), 9f, _team, _pool, health);
+                    var child = _shot.Child();
+                    child.damage = Mathf.CeilToInt(child.damage * scale);
+                    _pool.Get().Launch(transform.position, direction, _speed, child, 9f, _team, _pool, health);
                 }
             }
 
@@ -256,6 +260,33 @@ namespace Shrunk
 
         /// <summary>Every shot in the air.</summary>
         public static readonly List<Bullet> Live = new List<Bullet>();
+
+        /// <summary>
+        /// Most of the player's own shots in the air at once. Past this, a volley or a split comes out as fewer shots
+        /// carrying the same damage between them, so a huge build hits as hard and the phone keeps up.
+        /// </summary>
+        public static int PlayerShotCap = 150;
+        /// <summary>Times the cap folded shots together, for tests.</summary>
+        public static int Folded;
+
+        public static int PlayerShotsLive
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < Live.Count; i++) if (Live[i] != null && Live[i]._team == Team.Player) count++;
+                return count;
+            }
+        }
+
+        /// <summary>How many of the shots wanted there is room for (at least one), and how much harder each must hit to make up the rest.</summary>
+        public static int Room(int wanted, out float scale)
+        {
+            int room = Mathf.Clamp(PlayerShotCap - PlayerShotsLive, 1, Mathf.Max(1, wanted));
+            scale = room < wanted ? (float)wanted / room : 1f;
+            if (room < wanted) Folded++;
+            return room;
+        }
         /// <summary>Hits from behind, for tests.</summary>
         public static int Backstabs;
 

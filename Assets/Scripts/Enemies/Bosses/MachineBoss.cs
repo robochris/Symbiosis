@@ -14,7 +14,7 @@ namespace Shrunk
     {
         [Header("Rings")]
         public Bullet projectilePrefab;
-        public float volleyInterval = 4f;
+        public float volleyInterval = 3.2f;
         [Tooltip("Shots in a ring in phase 1; two more each phase.")]
         public int spokes = 6;
         [Tooltip("Rings in a volley, in each phase.")]
@@ -26,7 +26,7 @@ namespace Shrunk
         public float spin = 14f;
 
         [Header("Pull")]
-        public float pullInterval = 12f;
+        public float pullInterval = 9f;
         [Tooltip("Seconds the pull lasts, and the fuse on the floor round it.")]
         public float pullTime = 2.4f;
         public float pullSpeed = 3.2f;
@@ -40,6 +40,15 @@ namespace Shrunk
         public Enemy[] visitors;
         public int visitorsPerPhase = 2;
 
+        [Header("Last phase")]
+        [Tooltip("Seconds between the aimed bursts it adds in phase 3, on top of the rings.")]
+        public float aimedInterval = 1.6f;
+        public int aimedShots = 3;
+        public float aimedSpread = 12f;
+
+        public int AimedBursts { get; private set; }
+        protected override float Toughness => 1.1f;
+
         public int Rings { get; private set; }
         public int Pulls { get; private set; }
         public int VisitorsLetThrough { get; private set; }
@@ -47,14 +56,15 @@ namespace Shrunk
 
         static readonly Dictionary<Bullet, Pool<Bullet>> Pools = new Dictionary<Bullet, Pool<Bullet>>();
 
-        float _nextVolley, _nextRing, _nextPull, _pullUntil, _angle;
+        float _nextVolley, _nextRing, _nextPull, _pullUntil, _angle, _nextAimed;
         int _ringsLeft;
         bool _started;
 
         protected override void OnEnable()
         {
             base.OnEnable();
-            Rings = Pulls = VisitorsLetThrough = 0;
+            Rings = Pulls = VisitorsLetThrough = AimedBursts = 0;
+            _nextAimed = 0f;
             _ringsLeft = 0;
             _pullUntil = 0f;
             _started = false;
@@ -107,6 +117,36 @@ namespace Shrunk
                 _nextRing = Time.time + ringGap;
                 FireRing();
             }
+
+            // The last phase: aimed bursts at the player between the rings, so standing in a gap is not enough.
+            if (Phase >= 3 && !Pulling && Time.time >= _nextAimed)
+            {
+                if (_nextAimed > 0f) FireAimed(targetPosition);
+                _nextAimed = Time.time + aimedInterval / SpeedScale;
+            }
+        }
+
+        void FireAimed(Vector3 targetPosition)
+        {
+            if (projectilePrefab == null) return;
+            if (!Pools.TryGetValue(projectilePrefab, out var pool))
+            {
+                pool = new Pool<Bullet>(projectilePrefab);
+                Pools.Add(projectilePrefab, pool);
+            }
+            Vector3 at = Ahead(targetPosition, 0.4f) - transform.position;
+            at.y = 0f;
+            if (at.sqrMagnitude < 0.01f) return;
+            Vector3 aim = at.normalized;
+            for (int i = 0; i < aimedShots; i++)
+            {
+                float turn = (i - (aimedShots - 1) * 0.5f) * aimedSpread;
+                Vector3 direction = Quaternion.Euler(0f, turn, 0f) * aim;
+                Vector3 origin = transform.position + direction * (Controller.radius + 0.4f) + Vector3.up * 0.7f;
+                pool.Get().Launch(origin, direction, projectileSpeed * 1.3f * SpeedScale, new Shot { damage = 1, owner = Health }, projectileRange, IsConfused ? Team.Player : Team.Enemy, pool);
+            }
+            AimedBursts++;
+            Sfx.Play(SfxId.Blast, 0.4f);
         }
 
         void NextPhase()

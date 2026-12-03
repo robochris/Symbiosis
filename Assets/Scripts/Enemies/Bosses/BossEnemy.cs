@@ -59,12 +59,27 @@ namespace Shrunk
         public static float FuryFor(int bornHealth, int depth) =>
             Mathf.Clamp(1f + (bornHealth - 300) / 1200f, 1f, 1.35f) * (1f + 0.05f * Mathf.Clamp(depth - 1, 0, 4));
 
-        [Tooltip("Under this much health left it gets angry: quicker still.")]
-        [Range(0f, 1f)] public float furyAt = 0.25f;
-        public float furyBoost = 1.15f;
+        [Tooltip("Under this much health left, or once it reaches its third phase, it rages: it moves and attacks quicker.")]
+        [Range(0f, 1f)] public float furyAt = 0.33f;
+        public float furyBoost = 1.3f;
+        [Tooltip("The phase it rages in, whatever its health.")]
+        public int ragePhase = 3;
 
-        /// <summary>A run carrying a lot meets a boss with more to it: 2% more health an item, up to half again.</summary>
-        public static float HealthForBuild(int items) => 1f + Mathf.Min(0.5f, 0.02f * Mathf.Max(0, items));
+        /// <summary>True once it is raging: the last stretch of the fight.</summary>
+        public bool Raging => _angry;
+
+        /// <summary>How much tougher than its health says this one plays. The Machine is the hardest there is.</summary>
+        protected virtual float Toughness => 1f;
+
+        /// <summary>
+        /// A run carrying a lot meets a boss with more to it, with no ceiling: 2% more health for each of the first
+        /// 25 items, then 1% for each one after that.
+        /// </summary>
+        public static float HealthForBuild(int items)
+        {
+            items = Mathf.Max(0, items);
+            return 1f + 0.02f * Mathf.Min(items, 25) + 0.01f * Mathf.Max(0, items - 25);
+        }
 
         protected override float BuildHealth
         {
@@ -78,13 +93,26 @@ namespace Shrunk
         float _calmFury = 1f;
         bool _angry;
 
+        float _nextEmber;
+
         void CheckFury()
         {
-            if (!_angry && Health.Current > 0 && Health01 <= furyAt)
+            if (Health.Current <= 0) return;
+            if (!_angry && (Health01 <= furyAt || Phase >= ragePhase))
             {
                 _angry = true;
                 Fury = _calmFury * furyBoost;
-                Fx.Burst(transform.position + Vector3.up, new Color(1f, 0.35f, 0.25f), 18, 6f, 0.2f, 0.5f);
+                Fx.Burst(transform.position + Vector3.up, new Color(1f, 0.35f, 0.25f), 30, 7f, 0.24f, 0.6f);
+                Sfx.Play(SfxId.BossAppear);
+                if (CameraFollow.Instance != null) CameraFollow.Instance.Shake(0.35f);
+                var hud = FindAnyObjectByType<Hud>();
+                if (hud != null) hud.Toast($"{displayName} is enraged!", 2f);
+            }
+            // While it rages it smoulders, so the player can tell at a glance.
+            if (_angry && Time.time >= _nextEmber)
+            {
+                _nextEmber = Time.time + 0.35f;
+                Fx.Burst(transform.position + Vector3.up * 1.2f, new Color(1f, 0.3f, 0.15f), 3, 2.5f, 0.18f, 0.5f);
             }
         }
 
@@ -92,7 +120,7 @@ namespace Shrunk
         {
             base.OnEnable();
             var floors = FloorManager.Instance;
-            _calmFury = FuryFor(BornMaxHealth, floors != null ? floors.depth : 1);
+            _calmFury = FuryFor(BornMaxHealth, floors != null ? floors.depth : 1) * Toughness;
             Fury = _calmFury;
             _angry = false;
             InPlay = this;

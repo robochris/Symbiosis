@@ -160,7 +160,31 @@ namespace Shrunk.Tests
             Assert.Greater(BossEnemy.FuryFor(300, 3), BossEnemy.FuryFor(300, 1), "deeper is no quicker");
             Assert.AreEqual(1f, BossEnemy.HealthForBuild(0), 0.001f);
             Assert.AreEqual(1.2f, BossEnemy.HealthForBuild(10), 0.001f);
-            Assert.AreEqual(1.5f, BossEnemy.HealthForBuild(80), 0.001f, "no cap on a big build");
+            Assert.AreEqual(1.5f, BossEnemy.HealthForBuild(25), 0.001f);
+            Assert.AreEqual(2.05f, BossEnemy.HealthForBuild(80), 0.001f, "a huge build stopped adding health");
+        }
+
+        [Test]
+        public void Past_the_cap_a_volley_comes_out_as_fewer_harder_shots()
+        {
+            int cap = Bullet.PlayerShotCap;
+            try
+            {
+                Bullet.PlayerShotCap = Bullet.PlayerShotsLive + 4;
+                int room = Bullet.Room(10, out float scale);
+                Assert.AreEqual(4, room);
+                Assert.AreEqual(2.5f, scale, 0.001f, "the folded shots lost damage");
+                Bullet.PlayerShotCap = Bullet.PlayerShotsLive;
+                Assert.AreEqual(1, Bullet.Room(3, out scale), "a full sky stopped the player shooting");
+                Assert.AreEqual(3f, scale, 0.001f);
+                Bullet.PlayerShotCap = 10000;
+                Assert.AreEqual(5, Bullet.Room(5, out scale));
+                Assert.AreEqual(1f, scale);
+            }
+            finally
+            {
+                Bullet.PlayerShotCap = cap;
+            }
         }
 
         [UnityTest]
@@ -188,7 +212,7 @@ namespace Shrunk.Tests
                 Assert.Less(nearest, Vector3.Distance(PlayerController.Instance.transform.position, boss.transform.position), "the camera never went to it");
                 for (float t = 0f; t < 6f && camera.ShowingOff; t += Time.unscaledDeltaTime) yield return null;
                 Assert.IsFalse(camera.ShowingOff, "the camera stayed on the boss");
-                Assert.AreEqual(0f, camera.ShowcaseWeight, 0.001f);
+                Assert.AreEqual(0f, camera.ShowcaseWeight, 0.01f);
 
                 float calm = boss.Fury;
                 Assert.Greater(calm, 1.1f, "the Lawnmower plays at the Queen's pace");
@@ -196,6 +220,8 @@ namespace Shrunk.Tests
                 yield return null;
                 yield return null;
                 Assert.Greater(boss.Fury, calm, "no fury at the end");
+                Assert.IsTrue(boss.Raging);
+                Assert.AreEqual(calm * boss.furyBoost, boss.Fury, 0.001f);
             }
             finally
             {

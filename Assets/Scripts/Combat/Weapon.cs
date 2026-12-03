@@ -175,7 +175,9 @@ namespace Shrunk
         void Volley(Vector3 direction, PlayerStats stats, WeaponInfo info, bool charged)
         {
             Vector3 origin = muzzle != null ? muzzle.position : transform.position;
-            for (int i = 0; i < info.pellets; i++)
+            int pellets = Bullet.Room(info.pellets, out float fold);
+            float spread = pellets < info.pellets ? info.spread * (info.pellets - 1) / Mathf.Max(1, pellets - 1) : info.spread;
+            for (int i = 0; i < pellets; i++)
             {
                 var shot = new Shot
                 {
@@ -194,7 +196,8 @@ namespace Shrunk
                     returns = stats.returns + info.returns,
                     lightning = _lightningNext && i == 0
                 };
-                float turn = (i - (info.pellets - 1) * 0.5f) * info.spread;
+                if (fold > 1f) shot.damage = Mathf.CeilToInt(shot.damage * fold);
+                float turn = (i - (pellets - 1) * 0.5f) * spread;
                 _pool.Get().Launch(origin, Quaternion.Euler(0f, turn, 0f) * direction, bulletSpeed * info.speedMultiplier, shot, Reach, Team.Player, _pool);
             }
             _lightningNext = false;

@@ -26,7 +26,7 @@ namespace Shrunk.EditorTools
             var shotPrefab = ArenaSceneBuilder.SavePrefab(shot, "Enemies/MachineShot").GetComponent<Bullet>();
 
             // ----- the machine: a ring on a plinth, with the way to everywhere in the middle of it -----
-            var machine = Creature<MachineBoss>("TheMachine", 2.4f, 5f, 600, 1f, 7.4f, out var model);
+            var machine = Creature<MachineBoss>("TheMachine", 2.4f, 5f, 800, 1f, 7.4f, out var model);
             Decor(PrimitiveType.Cylinder, "Plinth", model, new Vector3(0f, 0.35f, 0f), new Vector3(5.4f, 0.35f, 5.4f), dark);
             Decor(PrimitiveType.Cylinder, "Step", model, new Vector3(0f, 0.8f, 0f), new Vector3(4.2f, 0.12f, 4.2f), metal);
             const int segments = 16;

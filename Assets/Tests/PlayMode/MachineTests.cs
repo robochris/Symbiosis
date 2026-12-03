@@ -258,6 +258,14 @@ namespace Shrunk.Tests
             yield return null;
             Assert.AreEqual(machine.visitorsPerPhase, machine.VisitorsLetThrough);
             Assert.Greater(floors.LiveEnemies.Count, 1, "nothing came through");
+            Assert.IsFalse(machine.Raging, "raging in the second phase");
+
+            // The last phase: it rages, and aims at the player between the rings.
+            machine.Health.TakeDamage(Mathf.CeilToInt(machine.Health.maxHealth * 0.34f), Vector3.forward);
+            yield return WaitUntil(() => machine.Phase == 3, 3f, "the third phase");
+            yield return null;
+            Assert.IsTrue(machine.Raging, "no rage in the last phase");
+            yield return WaitUntil(() => machine.AimedBursts >= 1, 12f, "an aimed burst");
 
             // Beaten: it restarts. A cycle on, the parts are gone, and the only way on is home.
             machine.Health.Kill();

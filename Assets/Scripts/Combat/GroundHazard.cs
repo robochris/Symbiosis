@@ -10,6 +10,8 @@ namespace Shrunk
     public class GroundHazard : MonoBehaviour
     {
         public static readonly List<GroundHazard> All = new List<GroundHazard>();
+        /// <summary>Most of the player's own puddles on the floor at once.</summary>
+        public const int FriendlyPuddleCap = 24;
         /// <summary>Raised when a hazard hurts the player, for whoever made it to keep count.</summary>
         public static event System.Action<GroundHazard> HitPlayer;
         /// <summary>Who made it, if anybody is keeping count.</summary>
@@ -88,6 +90,24 @@ namespace Shrunk
         /// <summary>The player's own puddle (Acid Gland): hurts enemies standing in it. Burning puddles also set them alight.</summary>
         public static GroundHazard SpawnFriendlyPuddle(Vector3 position, int level, bool burning, Material material)
         {
+            // A puddle where one already lies just freshens it; and there are only so many on the floor at once.
+            GroundHazard oldest = null;
+            int friendly = 0;
+            foreach (var other in All)
+            {
+                if (other == null || other.hurts != Team.Enemy || other.isBlast) continue;
+                friendly++;
+                Vector3 gap = other.transform.position - position;
+                gap.y = 0f;
+                if (other.burning == burning && gap.magnitude < other.radius * 0.8f)
+                {
+                    other._age = 0f;
+                    return other;
+                }
+                if (oldest == null || other._age > oldest._age) oldest = other;
+            }
+            if (friendly >= FriendlyPuddleCap && oldest != null) Destroy(oldest.gameObject);
+
             var hazard = Create(PrimitiveType.Cylinder, burning ? "Burning Puddle" : "Acid Puddle", Flat(position, 0.04f), material);
             hazard.hurts = Team.Enemy;
             hazard.burning = burning;
