@@ -264,13 +264,17 @@ namespace Shrunk
         /// Flies the camera to a face for a moment, as a boss walks on: in, a hold, and back to the player, all in real
         /// time so it plays while the world is held still.
         /// </summary>
-        public void Showcase(Transform subject, float seconds)
+        /// <param name="slow">Above 1: the flight in and out takes that much longer (a first meeting).</param>
+        public void Showcase(Transform subject, float seconds, float slow = 1f)
         {
             if (subject == null || seconds <= 0f) return;
             _showcase = subject;
             _showcaseStart = Time.unscaledTime;
-            _showcaseLength = Mathf.Max(seconds, showcaseFlyIn + showcaseFlyOut + 0.2f);
+            _showcaseSlow = Mathf.Max(1f, slow);
+            _showcaseLength = Mathf.Max(seconds, (showcaseFlyIn + showcaseFlyOut) * _showcaseSlow + 0.2f);
         }
+
+        float _showcaseSlow = 1f;
 
         void ApplyShowcase()
         {
@@ -282,7 +286,7 @@ namespace Shrunk
                 _showcase = null;
                 return;
             }
-            float into = Mathf.Clamp01(t / showcaseFlyIn), back = Mathf.Clamp01((_showcaseLength - t) / showcaseFlyOut);
+            float into = Mathf.Clamp01(t / (showcaseFlyIn * _showcaseSlow)), back = Mathf.Clamp01((_showcaseLength - t) / (showcaseFlyOut * _showcaseSlow));
             float weight = Mathf.SmoothStep(0f, 1f, Mathf.Min(into, back));
             ShowcaseWeight = weight;
 

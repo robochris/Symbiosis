@@ -128,6 +128,11 @@ namespace Shrunk.Tests
             Assert.IsTrue(piece.IsPiece);
             Assert.AreEqual(1, piece.Generation);
             Assert.AreEqual(share / 2, piece.PieceHealth);
+            // The halves pop apart under cover: a strong build cannot shred a split before it is seen.
+            Assert.IsTrue(piece.Health.Invulnerable && glitch.Health.Invulnerable, "the split had no moment of cover");
+            Assert.AreEqual(1, glitch.SplitsSeen);
+            glitch.splitCover = 0f;
+            yield return new WaitForSeconds(0.7f);
 
             // A hit on a piece comes off the pool; when it has taken its half it splits again.
             piece.Health.TakeDamage(share / 2, Vector3.forward);

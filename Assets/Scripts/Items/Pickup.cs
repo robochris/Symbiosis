@@ -147,6 +147,17 @@ namespace Shrunk
 
         string Prompt(Vector3 playerPosition) => kind == PickupKind.Health ? CrumbPrompt(playerPosition) : null;
 
+        /// <summary>True when this item is one of a pick-one set still lying there: taking it removes the others.</summary>
+        public bool HasRival
+        {
+            get
+            {
+                if (treasureRoom == null) return false;
+                foreach (var other in All) if (other != null && other != this && other.treasureRoom == treasureRoom) return true;
+                return false;
+            }
+        }
+
         // Into the player's pockets, with the sound and the sparkle.
         void Give(PlayerController player)
         {

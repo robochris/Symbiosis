@@ -86,6 +86,15 @@ namespace Shrunk
             var shade = UiKit.Image(_panel.transform, "circle", new Color(0.025f, 0.035f, 0.06f, 0.96f), "Shade");
             shade.sprite = null;
             UiKit.Fill(shade.rectTransform);
+            _shade = shade;
+            // Soft motes drifting up behind everything, in the world's own colour: the page is alive, not a wall.
+            for (int i = 0; i < MoteCount; i++)
+            {
+                var mote = UiKit.Image(_panel.transform, "circle", new Color(1f, 1f, 1f, 0f), "Mote " + i);
+                mote.rectTransform.anchorMin = mote.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                _motes.Add(mote);
+                _moteSeed.Add(new Vector4(UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.Range(0.5f, 1f), UnityEngine.Random.Range(30f, 110f)));
+            }
             var corners = UiKit.Image(_panel.transform, "vignette", Color.white, "Corners");
             UiKit.Fill(corners.rectTransform);
 
@@ -96,6 +105,9 @@ namespace Shrunk
 
             var heading = UiKit.Label(panel, "Heading", "PAUSED", 52, UiKit.Cream, TextAnchor.MiddleLeft, true);
             UiKit.Place(heading.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 20f), new Vector2(600f, 70f), new Vector2(0f, 0f));
+            // Where the run is, beside it, in the world's colour.
+            _where = UiKit.Label(panel, "Where", "", 30, UiKit.Accent, TextAnchor.MiddleLeft, true);
+            UiKit.Place(_where.rectTransform, new Vector2(0f, 1f), new Vector2(250f, 20f), new Vector2(1100f, 70f), new Vector2(0f, 0f));
 
             // The run, down the left: the level and the bar, the counts, and what is being carried.
             var carryCard = UiKit.Panel(panel, "Carrying Card", UiKit.Ink);
@@ -139,6 +151,8 @@ namespace Shrunk
             Add("Enemy arrows", () => GameSettings.EnemyArrows ? "On" : "Off", () => GameSettings.EnemyArrows = !GameSettings.EnemyArrows);
             Add("Damage numbers", () => GameSettings.DamageNumbers ? "On" : "Off", () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers);
             Add("Radio chatter", () => new[] { "Off", "Less", "Normal" }[GameSettings.Radio], () => GameSettings.Radio = (GameSettings.Radio + 1) % 3);
+            // While the dev menu is built in: a sure way in, for a phone where a three-finger tap is fiddly.
+            if (DevMenu.Enabled) Add("Dev menu", () => "Test anything", () => { Close(); DevMenu.Show(); });
             _adding = 0;
 
             // In a run: leave without losing it. In the lab: close the game.
@@ -258,9 +272,65 @@ namespace Shrunk
             _selected = 0;
             _panel.SetActive(true);
             _panel.transform.SetAsLastSibling();
+            Dress();
             Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None;
             Refresh();
+        }
+
+        // ---------- the look ----------
+
+        const int MoteCount = 18;
+        Image _shade;
+        Text _where;
+        Color _tint = UiKit.Accent;
+        readonly System.Collections.Generic.List<Image> _motes = new System.Collections.Generic.List<Image>();
+        readonly System.Collections.Generic.List<Vector4> _moteSeed = new System.Collections.Generic.List<Vector4>();
+
+        /// <summary>The colour the page took from the world, for tests.</summary>
+        public Color Tint => _tint;
+
+        // The page takes on the world it is paused over: its sky, deepened, behind everything, and its name on top.
+        void Dress()
+        {
+            var floors = FloorManager.Instance;
+            var biome = floors != null ? floors.biome : null;
+            Color sky = biome != null ? biome.skyColor : new Color(0.2f, 0.3f, 0.45f);
+            Color.RGBToHSV(sky, out float h, out float sat, out float v);
+            _tint = Color.HSVToRGB(h, Mathf.Clamp01(sat * 0.9f + 0.15f), 0.95f);
+            if (_shade != null)
+            {
+                Color deep = Color.HSVToRGB(h, Mathf.Clamp01(sat * 0.8f + 0.2f), 0.13f);
+                deep.a = 0.95f;
+                _shade.color = deep;
+            }
+            if (_where != null)
+            {
+                _where.color = _tint;
+                _where.text = biome == null ? "the lab"
+                    : biome.isBottom ? (biome.id == "machine" ? "·  the machine room" : "·  the bottom")
+                    : $"·  {biome.displayName.ToLowerInvariant()}  ·  floor {FloorLayout.FloorOfBiome(floors.FloorNumber)}" + (floors.depth > 1 ? $"  ·  depth {floors.depth}" : "");
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (!_open || _motes.Count == 0) return;
+            float t = Time.unscaledTime;
+            for (int i = 0; i < _motes.Count; i++)
+            {
+                Vector4 seed = _moteSeed[i];
+                // Up the screen, slowly, each at its own pace, swaying; round again from the bottom.
+                float rise = (seed.y + t * 0.025f * seed.z) % 1f;
+                float x = (seed.x - 0.5f) * 1900f + Mathf.Sin(t * 0.4f * seed.z + i) * 40f;
+                float y = (rise - 0.5f) * 1200f;
+                var rect = _motes[i].rectTransform;
+                rect.anchoredPosition = new Vector2(x, y);
+                rect.sizeDelta = Vector2.one * seed.w;
+                Color c = _tint;
+                c.a = 0.07f * Mathf.Sin(rise * Mathf.PI) * seed.z;
+                _motes[i].color = c;
+            }
         }
 
         public void Close()

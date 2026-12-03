@@ -27,6 +27,11 @@ namespace Shrunk
         public string tagline = "Small problem. Big everything else.";
         [Tooltip("Seconds the world stands still for a boss's title card.")]
         public float bossFreeze = 1.7f;
+        [Tooltip("The first time a boss is ever met, the world is held this much longer and the camera lingers on it.")]
+        public float firstMeetingExtra = 1.6f;
+        /// <summary>True if the last boss card was a first meeting, for tests.</summary>
+        public bool LastWasFirstMeeting { get; private set; }
+        float _freezeFor;
 
         public bool TitleShowing { get; private set; }
         /// <summary>What the cards last said, for tests.</summary>
@@ -588,8 +593,9 @@ namespace Shrunk
         // ---------- cards ----------
 
         /// <summary>Shows the band with a heading and a line for a few seconds. The game carries on underneath.</summary>
-        public void ShowCard(string heading, string line, float seconds, bool freeze = false)
+        public void ShowCard(string heading, string line, float seconds, bool freeze = false, float freezeFor = -1f)
         {
+            _freezeFor = freezeFor > 0f ? freezeFor : bossFreeze;
             LastHeading = heading;
             LastLine = line;
             _heading.text = heading;
@@ -624,7 +630,7 @@ namespace Shrunk
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
                 _card.alpha = Mathf.Clamp01(Mathf.Min(t / fade, (seconds - t) / fade));
-                if (freeze && t >= bossFreeze) Unfreeze();
+                if (freeze && t >= _freezeFor) Unfreeze();
                 yield return null;
             }
             _card.alpha = 0f;
@@ -674,9 +680,21 @@ namespace Shrunk
             if (floors.Boss != null && floors.Boss != _announced && !floors.Boss.Health.IsDead)
             {
                 _announced = floors.Boss;
-                ShowCard(floors.Boss.displayName.ToUpperInvariant(), floors.Boss.subtitle, bossFreeze + 0.5f, true);
+                // The first meeting ever is a moment: held longer, the camera slower in and lingering on it. After
+                // that, the quick look, so a boss you know does not keep you waiting.
+                string key = floors.Boss.name.Replace("(Clone)", "").Trim();
+                var met = SaveSystem.Data.meta.bossesMet;
+                bool first = !met.Contains(key);
+                if (first)
+                {
+                    met.Add(key);
+                    SaveSystem.Save();
+                }
+                LastWasFirstMeeting = first;
+                float hold = bossFreeze + (first ? firstMeetingExtra : 0f);
+                ShowCard(floors.Boss.displayName.ToUpperInvariant(), floors.Boss.subtitle, hold + 0.5f, true, hold);
                 // A look at its face first, then back to the player as the world starts again.
-                if (!Quiet && CameraFollow.Instance != null) CameraFollow.Instance.Showcase(floors.Boss.transform, bossFreeze + 0.45f);
+                if (!Quiet && CameraFollow.Instance != null) CameraFollow.Instance.Showcase(floors.Boss.transform, hold + 0.45f, first ? 1.6f : 1f);
                 return;
             }
 

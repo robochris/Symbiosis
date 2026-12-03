@@ -146,12 +146,14 @@ namespace Shrunk
             // The words of the moment: at the top, in the middle, on a dark pill, short.
             if (promptText != null)
             {
+                // Pinned to the same point as its pill (not stretched across the screen), so a phone's notch, which
+                // moves anything pinned to a point, moves the words and the pill together.
                 var rect = promptText.rectTransform;
-                rect.anchorMin = new Vector2(0.28f, 1f);
-                rect.anchorMax = new Vector2(0.72f, 1f);
+                rect.anchorMin = new Vector2(0.5f, 1f);
+                rect.anchorMax = new Vector2(0.5f, 1f);
                 rect.pivot = new Vector2(0.5f, 1f);
                 rect.anchoredPosition = new Vector2(0f, -112f);
-                rect.sizeDelta = new Vector2(0f, 50f);
+                rect.sizeDelta = new Vector2(860f, 50f);
                 promptText.alignment = TextAnchor.UpperCenter;
                 promptText.horizontalOverflow = HorizontalWrapMode.Wrap;
                 promptText.verticalOverflow = VerticalWrapMode.Overflow;
@@ -222,8 +224,27 @@ namespace Shrunk
             return (space > 20 ? text.Substring(0, space) : text.Substring(0, length)).TrimEnd(',', ';', ':') + "…";
         }
 
+        /// <summary>
+        /// A line telling the player to use something is often offered from a little further off than the thing can be
+        /// used from. Until it is in reach (and on a phone, until the USE button is up), it says to step closer.
+        /// </summary>
+        public static string Reachable(string text)
+        {
+            if (string.IsNullOrEmpty(text) || Interact.Available) return text;
+            string verb = Interact.Verb;
+            int at = text.IndexOf(verb, System.StringComparison.Ordinal);
+            if (at < 0) return text;
+            // A capital if it starts a sentence (or the line), as the verb did.
+            string before = text.Substring(0, at).TrimEnd();
+            bool starts = before.Length == 0 || ".!?:·".IndexOf(before[before.Length - 1]) >= 0;
+            string rest = char.ToLowerInvariant(verb[0]) + verb.Substring(1);
+            return text.Replace(verb, (starts ? "Step closer, then " : "step closer, then ") + rest);
+        }
+
         void SetPrompt(string full, string title = null, string body = null)
         {
+            full = Reachable(full);
+            body = Reachable(body);
             string shown;
             if (body != null) shown = full;
             else Split(full, out shown, out title, out body);
@@ -238,8 +259,7 @@ namespace Shrunk
                 if (promptText.enabled != show) promptText.enabled = show;
                 if (show)
                 {
-                    float width = Mathf.Min(promptText.preferredWidth, promptText.rectTransform.rect.width);
-                    _promptBack.sizeDelta = new Vector2(width + 70f, promptText.preferredHeight + 26f);
+                    float width = Mathf.Min(promptText.preferredWidth, promptText.rectTransform.rect.width);                    _promptBack.sizeDelta = new Vector2(width + 70f, promptText.preferredHeight + 26f);
                 }
             }
             if (_helpButton != null)
@@ -461,6 +481,49 @@ namespace Shrunk
                 _pips[i].gameObject.SetActive(!lab && i < health.maxHealth);
                 _pips[i].enabled = i < health.Current;
             }
+            if (!lab) LayHearts(health.maxHealth);
+        }
+
+        /// <summary>Hearts in one row up to this many; more go on rows under it.</summary>
+        public const int HeartsPerRow = 8;
+        int _laidHearts = -1;
+        Vector2 _firstPip, _resourcesHome, _floorHome;
+        float _pipStep = 70f, _statusHeight = 196f;
+
+        /// <summary>How many rows the hearts take, for tests.</summary>
+        public int HeartRows { get; private set; } = 1;
+
+        // The hearts in rows that stay inside the card, the card as wide and tall as they need, the lines under them
+        // moved down a row for each extra row of hearts.
+        void LayHearts(int max)
+        {
+            if (max == _laidHearts || _pips.Count == 0 || _pips[0] == null) return;
+            var status = transform.Find("Status") as RectTransform;
+            if (_laidHearts < 0)
+            {
+                _firstPip = _pips[0].rectTransform.anchoredPosition;
+                if (_pips.Count > 1 && _pips[1] != null) _pipStep = Mathf.Max(40f, _pips[1].rectTransform.anchoredPosition.x - _firstPip.x);
+                if (resourcesText != null) _resourcesHome = resourcesText.rectTransform.anchoredPosition;
+                if (floorText != null) _floorHome = floorText.rectTransform.anchoredPosition;
+                if (status != null) _statusHeight = status.sizeDelta.y;
+            }
+            _laidHearts = max;
+            int perRow = HeartsPerRow;
+            float rowStep = _pipStep * 0.9f;
+            for (int i = 0; i < _pips.Count; i++)
+            {
+                if (_pips[i] == null) continue;
+                _pips[i].rectTransform.anchoredPosition = _firstPip + new Vector2((i % perRow) * _pipStep, -(i / perRow) * rowStep);
+            }
+            HeartRows = Mathf.Max(1, (max + perRow - 1) / perRow);
+            float down = (HeartRows - 1) * rowStep;
+            if (resourcesText != null) resourcesText.rectTransform.anchoredPosition = _resourcesHome - new Vector2(0f, down);
+            if (floorText != null) floorText.rectTransform.anchoredPosition = _floorHome - new Vector2(0f, down);
+            if (status != null)
+            {
+                float heartsWide = Mathf.Min(max, perRow) * _pipStep + 90f;
+                status.sizeDelta = new Vector2(Mathf.Max(470f, heartsWide), _statusHeight + down);
+            }
         }
 
         /// <summary>How many health pips are lit. For tests.</summary>
@@ -511,6 +574,7 @@ namespace Shrunk
 
             // An item: its name and price on screen, what it does behind the ?.
             string text = near.item.displayName;
+            if (near.price <= 0 && near.HasRival) text += "  ·  choose one, the other goes";
             if (near.price > 0)
             {
                 text += RunState.Coins >= near.price ? $"  ·  {near.price} coins, walk onto it to buy" : $"  ·  {near.price} coins (you have {RunState.Coins})";

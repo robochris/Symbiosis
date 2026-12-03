@@ -106,6 +106,15 @@ namespace Shrunk
             BuildFloor(FloorLayout.FloorsPerBiome);
         }
 
+        /// <summary>For the dev menu: forget the way back from a special fight, so another can be entered from it.</summary>
+        public void LeaveSpecial()
+        {
+            if (_returnBiome == null) return;
+            biome = _returnBiome;
+            depth = _returnDepth;
+            _returnBiome = null;
+        }
+
         bool MachineRoomHere()
         {
             if (MachineRoomForAll.HasValue) return MachineRoomForAll.Value && machineBiome != null && !InSpecial;
@@ -650,8 +659,9 @@ namespace Shrunk
                     var picks = assets.items.RandomCommon(rng, Mathf.Max(1, treasureChoices + (Twist == FloorTwist.Lucky ? 1 : 0)));
                     for (int i = 0; i < picks.Count; i++)
                     {
-                        // One sits on the pedestal; a second (Lucky Find) sits beside it. Taking one removes the other.
-                        Vector3 offset = i == 0 ? Vector3.up * 0.6f : new Vector3(0f, 0f, -2.2f);
+                        // One sits on the pedestal. With a choice (Lucky Find, or the upgrade) they stand side by side
+                        // instead, level, so they read as a pair to pick from. Taking one removes the other.
+                        Vector3 offset = picks.Count == 1 ? Vector3.up * 0.6f : new Vector3((i - (picks.Count - 1) * 0.5f) * 2.4f, 0f, -1.2f);
                         Pickup.Item(picks[i], room.Centre + offset, 0).treasureRoom = room;
                     }
                 }

@@ -60,6 +60,10 @@ namespace Shrunk
         [Tooltip("How many times it splits: each round there are twice as many pieces, each this much smaller. 0 for none.")]
         public int splits = 3;
         [Range(0.3f, 1f)] public float pieceShrink = 0.72f;
+        [Tooltip("After a split, how long the new halves can't be hit: long enough to see them pop apart, so a strong build doesn't shred a split before it reads.")]
+        public float splitCover = 0.6f;
+        /// <summary>How many splits have happened this fight, for tests.</summary>
+        public int SplitsSeen { get; private set; }
 
         /// <summary>Which round of splitting this piece is from: 0 is the whole thing.</summary>
         public int Generation { get; private set; }
@@ -181,7 +185,7 @@ namespace Shrunk
             if (piece.Generation < splits)
             {
                 int each = Mathf.Max(1, piece._pieceMax / 2);
-                Vector3 side = piece.transform.right * (1.4f * piece.transform.localScale.x);
+                Vector3 side = piece.transform.right * (2.4f * piece.transform.localScale.x);
                 // The piece itself becomes one half, and a new one the other.
                 piece.Become(piece.Generation + 1, each);
                 Nudge(piece, side);
@@ -191,6 +195,14 @@ namespace Shrunk
                     // Nowhere to put it: the one half holds both shares.
                     piece.PieceHealth = piece._pieceMax = each * 2;
                 }
+                // Both halves pop apart and can't be hit for a moment: the split is something to see, and to dodge.
+                piece.Health.SetInvulnerable(splitCover);
+                if (other != null)
+                {
+                    other.Health.SetInvulnerable(splitCover);
+                    Fx.Burst(other.transform.position + Vector3.up * 0.6f, Fx.ColourOf(piece.visual), 14, 5f, 0.14f, 0.4f);
+                }
+                SplitsSeen++;
                 SyncPool();
                 return;
             }

@@ -34,6 +34,8 @@ namespace Shrunk
         public int secretsFound;
         /// <summary>Every kind of creature met, by name, for the field guide.</summary>
         public List<string> creaturesSeen = new List<string>();
+        /// <summary>Bosses met at least once: the first meeting gets the long look.</summary>
+        public List<string> bossesMet = new List<string>();
         /// <summary>The most bosses beaten in one Gauntlet run.</summary>
         public int gauntletBest;
         /// <summary>Clocked in at the lab's time clock: new runs start a depth further down.</summary>

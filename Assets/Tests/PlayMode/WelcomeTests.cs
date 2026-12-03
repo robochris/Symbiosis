@@ -112,7 +112,9 @@ namespace Shrunk.Tests
             var player = PlayerController.Instance;
             Assert.IsNotNull(player.GetComponent<PlayerHat>(), "the player has no head for hats");
 
-            // A new player has the beanie, and nothing else yet.
+            // A new player has the beanie, and nothing else yet. (Whatever month it is: the seasonal hats come from
+            // the calendar, so they are left out here.)
+            SaveSystem.Data.meta.monthsPlayed.Clear();
             Assert.AreEqual(2, Hats.EarnedCount);
             Assert.AreEqual("Beanie", Hats.WearNext().name);
             Assert.AreEqual("No hat", Hats.WearNext().name);
